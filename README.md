@@ -1,0 +1,138 @@
+# Rachma
+
+**Inference you can verify.** An open marketplace where AI agents discover, compare, pay for and verify model inference. Payments run per call in USDC over x402, and stake, receipts and reputation are settled on Solana.
+
+- **Discover and compare:** providers list a model, a price per call and USDC stake. The router picks the cheapest one that meets the agent's minimum reputation and maximum price.
+- **Pay per call:** x402 on Solana. Each request pays the provider's wallet directly in USDC, with no accounts and no API keys.
+- **Signed receipts:** every response comes with a receipt signed by the provider's ed25519 key, covering the request hash, response hash, model, tokens, price and payment reference. Agents check it locally.
+- **On-chain anchoring:** receipts are batched into a Merkle root per provider and posted on-chain with `post_receipts`. Anyone can prove a receipt was included.
+- **Spot-checks and slashing:** the verifier sends canary prompts at temperature 0 to each provider and to a trusted reference for the model it claims. A mismatch counts as a failed check: `record_check` slashes 20% of the stake to the treasury and reputation drops.
+
+> Solana does not verify model execution. Rachma's verifier does. Solana holds the stake, records the result, moves the slashed funds and keeps the receipt roots.
+
+Built for the Solana Foundation RFS *"An open marketplace for AI inference"* and YC's *"Software for Agents"*.
+
+---
+
+## Layout
+
+```
+apps/gateway        Hono gateway: OpenAI-compatible API, x402 paywall, router, receipts, verifier, dashboard
+apps/mcp            MCP server (agents use Rachma as tools) + scripted demo for the pitch video
+packages/shared     receipts, Merkle tree, reputation, similarity — shared by gateway and clients
+packages/client     RachmaClient: discover, route, pay (x402), check receipts
+programs/rachma     Anchor program: config, provider registry, stake vault, receipt roots, checks + slashing
+```
+
+## Quick start (local, no keys, no USDC)
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev          # gateway + dashboard on http://localhost:8402
+pnpm demo         # in a second terminal: the full agent story
+```
+
+The default market has three mock providers that run offline:
+
+| Provider | Price | Behaviour |
+|---|---|---|
+| Atlas Compute | $0.004 | honest `llama-3.3-70b` |
+| Kora GPU | $0.003 | honest `llama-3.3-70b` |
+| **BudgetLlama** | **$0.001** | claims `llama-3.3-70b`, actually serves `llama-3.1-8b` |
+
+`pnpm demo` shows the market, runs a spot-check (BudgetLlama fails with similarity 0.15 and loses $10 of stake), routes at a minimum reputation of 90% (BudgetLlama is excluded, Kora is picked), spends a $0.02 budget while checking every receipt signature, then posts the Merkle root and proves one receipt's inclusion.
+
+## API
+
+OpenAI-compatible. Rachma-specific options go in a `rachma` field in the request body.
+
+```bash
+# auto-route: cheapest provider at >= 90% reputation
+curl -X POST localhost:8402/v1/chat/completions -H 'content-type: application/json' -d '{
+  "model": "llama-3.3-70b",
+  "messages": [{"role":"user","content":"hello"}],
+  "rachma": { "min_reputation": 0.9, "max_price_usd": 0.01 }
+}'
+```
+
+| Method | Path | |
+|---|---|---|
+| GET | `/v1/providers` | listings with price, reputation, stake, latency |
+| GET | `/v1/route?model=&min_reputation=&max_price_usd=` | the pick, plus who was excluded and why |
+| POST | `/v1/chat/completions` | auto-routed, paid |
+| POST | `/v1/providers/:id/chat/completions` | a specific provider, paid |
+| GET | `/v1/receipts/:id` | receipt, signature check, Merkle proof, batch tx |
+| POST | `/v1/receipts/verify` | verify any receipt (and proof against a root) |
+| GET | `/v1/checks` | spot-check history |
+| POST | `/admin/verify`, `/admin/flush` | demo controls: run checks now, post batches now |
+
+Responses carry `rachma.receipt`, plus `X-Rachma-Receipt-Id` and `X-Rachma-Provider` headers.
+
+## MCP (agents)
+
+```bash
+claude mcp add rachma -- pnpm --dir /path/to/rachma mcp
+```
+
+Tools: `list_providers`, `compare`, `infer`, `get_receipt`, `recent_checks`. Set `SVM_PRIVATE_KEY` in `.env` and the MCP pays automatically whenever the gateway returns a 402.
+
+## Paid mode (x402 USDC, devnet)
+
+```bash
+pnpm keys                     # creates keys/operator, keys/agent, keys/<provider>; prints SVM_PRIVATE_KEY for the agent
+# fund: devnet SOL for the operator (solana airdrop 2 <addr> --url devnet, or https://faucet.solana.com)
+#       devnet USDC for the agent from https://faucet.circle.com
+pnpm devnet                   # shows balances; creates each provider's USDC account (re-runnable)
+```
+
+Providers need a USDC token account before they can be paid. The x402 client transfers into the `payTo`'s associated token account but doesn't create it. `pnpm devnet` creates them, with the operator paying the rent.
+
+Then set the following in `.env`:
+
+```
+X402_ENABLED=true
+SVM_PRIVATE_KEY=<from pnpm keys>
+```
+
+Each call now returns `402 Payment Required` with that provider's own price and `payTo`. The client signs a USDC transfer, the facilitator settles it on devnet, and `paymentTx` comes back with the result. The receipt's `paymentRef` is the sha256 of the payment header, which binds the receipt to the payment.
+
+## On-chain (Anchor, devnet)
+
+```bash
+anchor build && anchor keys sync      # sets your own program ID in lib.rs + Anchor.toml
+anchor deploy --provider.cluster devnet
+# copy the program ID into RACHMA_PROGRAM_ID, set CHAIN_MODE=anchor
+pnpm --filter @rachma/gateway register   # initialize config + register & stake each provider
+pnpm dev
+```
+
+| Instruction | Who | What |
+|---|---|---|
+| `initialize` | admin | config: verifier key, USDC mint, treasury, min stake, slash % |
+| `register_provider` | provider | creates the provider PDA and stakes USDC into a vault PDA |
+| `update_listing`, `add_stake` | provider | change the price, top up the stake (reactivates the provider) |
+| `post_receipts` | verifier | anchors a receipt batch's Merkle root, call count and volume |
+| `record_check` | verifier | records pass/fail and an evidence hash; a failure slashes stake to the treasury |
+
+PDAs: `["config"]`, `["provider", authority]`, `["vault", provider]`. Reputation is `passed / (passed + 3·failed)` in basis points, starting at 50%. The same formula is in `packages/shared/src/scoring.ts`.
+
+## Real providers
+
+Set `enabled: true` in `apps/gateway/providers.json` for `openrouter-llama`, `groq-llama` or `local-ollama`, add the API key to `.env`, and point `references` at a trusted endpoint for each model. Real models aren't perfectly deterministic at temperature 0, even across honest hosts, so tune `VERIFY_SIMILARITY_THRESHOLD` on real traffic before slashing anyone.
+
+## Honest limits of this MVP
+
+- In this MVP, the gateway holds the providers' signing keys (`keys/<id>.json`). In production, each provider runs its own node, signs its own receipts and holds its own key.
+- Canaries go straight to the provider adapter. In production they must go through the provider's public endpoint and be indistinguishable from real traffic.
+- Output similarity is a heuristic. Stronger options are logprob fingerprints, TEE attestations (for example via the Solana Attestation Service) and zk proofs for small models.
+- State (receipts, checks) is held in memory. Add a database before mainnet, and lock down `/admin/*`.
+- Payments go straight to the provider. Escrow-until-receipt is the next step.
+
+## Roadmap
+
+1. A Next.js marketplace UI with wallet connect (the current dashboard at `/` is enough for the demo)
+2. x402 `upto` / batch-settlement schemes, so payment is per token rather than per call
+3. Provider self-registration and permissionless listing, with on-chain stake as the gate
+4. Dispute flow: agents submit a bad receipt as evidence, and a challenge triggers a check
+5. Signed model attestations from TEEs

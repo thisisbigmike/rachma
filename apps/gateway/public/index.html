@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rachma — inference you can verify</title>
+<style>
+  :root { --bg:#0b0d10; --panel:#12161b; --line:#222a33; --text:#e8edf2; --mute:#8a96a3; --ok:#3ddc97; --bad:#ff5d6c; --accent:#9b8cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; align-items:baseline; gap:12px; padding:20px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { margin:0; font-size:20px; letter-spacing:.2px; }
+  h1 span { color:var(--accent); }
+  .tag { color:var(--mute); }
+  .pill { margin-left:auto; font-size:12px; color:var(--mute); border:1px solid var(--line); padding:3px 10px; border-radius:99px; }
+  main { padding:20px 24px; display:grid; gap:20px; max-width:1200px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  section h2 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:9px 16px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--mute); font-weight:500; font-size:12px; }
+  tr:last-child td { border-bottom:0; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .mute { color:var(--mute); }
+  .bar { display:inline-block; width:70px; height:6px; background:var(--line); border-radius:3px; vertical-align:middle; margin-right:8px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--ok); }
+  button { margin-left:auto; background:var(--accent); color:#0b0d10; border:0; padding:6px 12px; border-radius:6px; font-weight:600; cursor:pointer; }
+  button.ghost { margin-left:0; background:transparent; color:var(--text); border:1px solid var(--line); }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:var(--mute); }
+  .row { display:flex; gap:8px; padding:12px 16px; flex-wrap:wrap; align-items:center; }
+  input { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; min-width:260px; flex:1; }
+  pre { margin:0; padding:12px 16px; color:var(--mute); white-space:pre-wrap; word-break:break-word; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rach<span>ma</span></h1>
+  <div class="tag">inference you can verify · settled on Solana</div>
+  <div class="pill" id="mode">…</div>
+</header>
+<main>
+  <section>
+    <h2>Providers <button onclick="sweep()">Run spot-check</button></h2>
+    <div class="scroll"><table id="providers"></table></div>
+  </section>
+
+  <section>
+    <h2>Try it (routes to the cheapest provider at ≥ 90% reputation)</h2>
+    <div class="row">
+      <input id="prompt" value="Explain proof of history in one sentence." />
+      <button class="ghost" onclick="tryCall()">Send</button>
+    </div>
+    <pre id="out" class="mute">—</pre>
+  </section>
+
+  <section>
+    <h2>Spot-checks</h2>
+    <div class="scroll"><table id="checks"></table></div>
+  </section>
+
+  <section>
+    <h2>Receipts <button onclick="flush()">Post batch on-chain</button></h2>
+    <div class="scroll"><table id="receipts"></table></div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const short = (s, n = 6) => (s ? `${s.slice(0, n)}…${s.slice(-4)}` : "—");
+const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
+
+async function load() {
+  const [h, p, c, r] = await Promise.all(["/health", "/v1/providers", "/v1/checks", "/v1/receipts"].map((u) => fetch(u).then((x) => x.json())));
+  $("mode").textContent = `chain: ${h.chain} · payments: ${h.x402 ? "x402 USDC" : "free (local)"}`;
+  $("providers").innerHTML = `<tr><th>Provider</th><th>Model</th><th>Price / call</th><th>Reputation</th><th>Checks</th><th>Stake</th><th>Latency</th><th>Calls</th><th>Status</th></tr>` +
+    p.providers.map((x) => `<tr>
+      <td>${x.name}<br><code>${short(x.signer)}</code></td><td>${x.model}</td><td>$${x.priceUsd}</td>
+      <td><span class="bar"><i style="width:${x.reputation * 100}%;background:${x.reputation >= 0.9 ? "var(--ok)" : x.reputation >= 0.5 ? "#e0b44c" : "var(--bad)"}"></i></span>${(x.reputation * 100).toFixed(0)}%</td>
+      <td><span class="ok">${x.checksPassed}✓</span> <span class="bad">${x.checksFailed}✗</span></td>
+      <td>$${x.stakeUsd.toFixed(2)}${x.slashes ? ` <span class="bad">−${x.slashes} slash</span>` : ""}</td>
+      <td>${x.avgLatencyMs ?? "—"}${x.avgLatencyMs ? " ms" : ""}</td><td>${x.calls}</td>
+      <td class="${x.active ? "ok" : "bad"}">${x.active ? "active" : "inactive"}</td></tr>`).join("");
+  $("checks").innerHTML = `<tr><th>When</th><th>Provider</th><th>Result</th><th>Similarity</th><th>Slashed</th><th>Evidence</th><th>Tx</th></tr>` +
+    (c.checks.slice(0, 12).map((x) => `<tr><td>${ago(x.timestamp)}</td><td>${x.providerId}</td>
+      <td class="${x.passed ? "ok" : "bad"}">${x.passed ? "PASS" : "FAIL"}</td><td>${x.similarity?.toFixed(2) ?? "—"}</td>
+      <td>${x.slashedUsd ? `<span class="bad">$${x.slashedUsd}</span>` : "—"}</td><td><code>${short(x.evidenceHash, 8)}</code></td><td><code>${short(x.chainTx, 8)}</code></td></tr>`).join("") || `<tr><td class="mute">No checks yet</td></tr>`);
+  const batchFor = Object.fromEntries(r.batches.flatMap((b) => b.receiptIds.map((id) => [id, b])));
+  $("receipts").innerHTML = `<tr><th>When</th><th>Receipt</th><th>Provider</th><th>Price</th><th>Signature</th><th>Batch root</th><th>Tx</th></tr>` +
+    (r.receipts.slice(0, 12).map((x) => `<tr><td>${ago(x.timestamp)}</td><td><code>${short(x.id, 12)}</code></td><td>${x.providerId}</td>
+      <td>$${(x.priceMicroUsd / 1e6).toFixed(4)}</td><td><code>${short(x.signature, 8)}</code></td>
+      <td><code>${batchFor[x.id] ? short(batchFor[x.id].root, 8) : "pending"}</code></td><td><code>${batchFor[x.id] ? short(batchFor[x.id].chainTx, 8) : "—"}</code></td></tr>`).join("") || `<tr><td class="mute">No receipts yet</td></tr>`);
+}
+async function sweep() { await fetch("/admin/verify", { method: "POST" }); load(); }
+async function flush() { await fetch("/admin/flush", { method: "POST" }); load(); }
+async function tryCall() {
+  $("out").textContent = "…";
+  const res = await fetch("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "llama-3.3-70b", messages: [{ role: "user", content: $("prompt").value }], rachma: { min_reputation: 0.9 } }) });
+  const j = await res.json();
+  if (res.status === 402) $("out").textContent = "402 Payment Required — paid mode is on. Use the MCP server or agent demo (they pay with USDC).";
+  else if (!res.ok) $("out").textContent = j.error;
+  else $("out").textContent = `${j.rachma.provider.name} · $${j.rachma.provider.priceUsd} · ${j.rachma.latencyMs} ms\n\n${j.choices[0].message.content}\n\nreceipt ${j.rachma.receipt.id}\nsigned by ${j.rachma.receipt.signer}`;
+  load();
+}
+load(); setInterval(load, 3000);
+</script>
+</body>
+</html>

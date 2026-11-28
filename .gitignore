@@ -1,0 +1,10 @@
+node_modules
+.env
+keys/*.json
+!keys/.gitkeep
+target
+.anchor
+test-ledger
+dist
+*.log
+.DS_Store

@@ -1,0 +1,17 @@
+{
+  "name": "@rachma/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "rachma-mcp": "src/index.ts" },
+  "scripts": {
+    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "demo": "tsx --env-file-if-exists=../../.env src/demo.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@rachma/client": "workspace:*",
+    "zod": "^3.25.0"
+  }
+}

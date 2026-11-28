@@ -1,0 +1,19 @@
+[toolchain]
+anchor_version = "0.32.1"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+rachma = "GHLXRMsKRTpsU353G9Q8sdqZ5idfqnuB3pKr8WQvorqm"
+
+[programs.devnet]
+rachma = "GHLXRMsKRTpsU353G9Q8sdqZ5idfqnuB3pKr8WQvorqm"
+
+[provider]
+cluster = "devnet"
+wallet = "keys/operator.json"
+
+[scripts]
+test = "echo 'TS tests: pnpm test'"

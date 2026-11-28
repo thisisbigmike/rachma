@@ -1,0 +1,84 @@
+{
+  "$comment": "Providers listed on this Rachma gateway. 'mock' providers run offline for local dev and the demo. Flip 'enabled' on the real ones once their API key is in .env.",
+  "providers": [
+    {
+      "id": "atlas",
+      "name": "Atlas Compute",
+      "model": "llama-3.3-70b",
+      "kind": "mock",
+      "priceUsd": 0.004,
+      "stakeUsd": 50,
+      "enabled": true
+    },
+    {
+      "id": "kora",
+      "name": "Kora GPU",
+      "model": "llama-3.3-70b",
+      "kind": "mock",
+      "priceUsd": 0.003,
+      "stakeUsd": 50,
+      "enabled": true
+    },
+    {
+      "id": "budgetllama",
+      "name": "BudgetLlama",
+      "model": "llama-3.3-70b",
+      "kind": "mock",
+      "priceUsd": 0.001,
+      "stakeUsd": 50,
+      "enabled": true,
+      "$demo": "The cheater: claims llama-3.3-70b, actually serves a small model.",
+      "cheat": { "servesModel": "llama-3.1-8b" }
+    },
+    {
+      "id": "openrouter-llama",
+      "name": "OpenRouter",
+      "model": "llama-3.3-70b",
+      "kind": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "upstreamModel": "meta-llama/llama-3.3-70b-instruct",
+      "priceUsd": 0.005,
+      "stakeUsd": 50,
+      "enabled": false
+    },
+    {
+      "id": "groq-llama",
+      "name": "Groq",
+      "model": "llama-3.3-70b",
+      "kind": "openai",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "upstreamModel": "llama-3.3-70b-versatile",
+      "priceUsd": 0.004,
+      "stakeUsd": 50,
+      "enabled": false
+    },
+    {
+      "id": "local-ollama",
+      "name": "Community node (Ollama)",
+      "model": "llama-3.1-8b",
+      "kind": "openai",
+      "baseUrl": "http://localhost:11434/v1",
+      "upstreamModel": "llama3.1:8b",
+      "priceUsd": 0.0005,
+      "stakeUsd": 20,
+      "enabled": false
+    }
+  ],
+  "$referencesComment": "Trusted reference per model. The verifier sends the same canary prompt at temperature 0 to the provider and the reference, then compares outputs.",
+  "references": {
+    "llama-3.3-70b": { "kind": "mock" },
+    "llama-3.1-8b": { "kind": "mock" }
+  },
+  "canaries": [
+    "In two sentences, explain why the sky is blue.",
+    "List three uses of a Solana program-derived address.",
+    "Write a one-line haiku-style description of Lagos traffic.",
+    "What is 17 multiplied by 23? Show the working briefly."
+  ],
+  "staking": {
+    "minStakeUsd": 10,
+    "slashBps": 2000
+  }
+}

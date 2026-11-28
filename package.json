@@ -1,0 +1,25 @@
+{
+  "name": "rachma",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Rachma — verified inference marketplace for AI agents, settled on Solana",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @rachma/gateway dev",
+    "keys": "pnpm --filter @rachma/gateway keys",
+    "devnet": "pnpm --filter @rachma/gateway devnet",
+    "demo": "pnpm --filter @rachma/mcp demo",
+    "mcp": "pnpm --filter @rachma/mcp start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
