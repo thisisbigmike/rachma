@@ -97,6 +97,8 @@ SVM_PRIVATE_KEY=<from pnpm keys>
 
 Each call now returns `402 Payment Required` with that provider's own price and `payTo`. The client signs a USDC transfer, the facilitator settles it on devnet, and `paymentTx` comes back with the result. The receipt's `paymentRef` is the sha256 of the payment header, which binds the receipt to the payment.
 
+Sometimes the facilitator answers `settlement_pending`. The x402 SDK then calls `settle` again, and the hosted x402.org facilitator rejects that second call with `AlreadyProcessed`, even though the transfer already landed. The agent pays and gets a 402. To prevent this, the gateway uses its own facilitator client (`apps/gateway/src/facilitator.ts`), which confirms a pending transfer on-chain itself instead of letting the SDK retry. So `SOLANA_RPC_URL` must be on the same cluster as `X402_NETWORK`.
+
 ## On-chain (Anchor, devnet)
 
 ```bash
@@ -105,6 +107,13 @@ anchor deploy --provider.cluster devnet
 # copy the program ID into RACHMA_PROGRAM_ID, set CHAIN_MODE=anchor
 pnpm --filter @rachma/gateway register   # initialize config + register & stake each provider
 pnpm dev
+```
+
+Anchor 0.32.1 builds with platform-tools v1.51.1, which ships Rust 1.84. Edition-2024 crates don't build with it. `programs/rachma/Cargo.toml` therefore sets `rust-version = "1.84"`, and `Cargo.lock` pins `blake3` to 1.8.2, because newer releases pull in `digest 0.11`. A plain `cargo update` will break the build. Update the lockfile like this instead:
+
+```bash
+CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo update
+CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo update -p blake3 --precise 1.8.2
 ```
 
 | Instruction | Who | What |

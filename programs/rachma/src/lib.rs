@@ -12,7 +12,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{transfer_checked, Mint, TokenAccount, TokenInterface, TransferChecked};
 
-declare_id!("GHLXRMsKRTpsU353G9Q8sdqZ5idfqnuB3pKr8WQvorqm");
+declare_id!("3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4");
 
 pub const MAX_ID_LEN: usize = 32;
 pub const MAX_MODEL_LEN: usize = 64;

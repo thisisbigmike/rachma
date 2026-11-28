@@ -3,6 +3,8 @@ name = "rachma"
 version = "0.1.0"
 description = "Rachma: provider registry, stake, receipts and reputation for verified AI inference"
 edition = "2021"
+# platform-tools v1.51.1 (used by anchor 0.32.1 / Agave 2.3) ships Rust 1.84: keeps edition-2024 crates out of Cargo.lock
+rust-version = "1.84"
 
 [lib]
 crate-type = ["cdylib", "lib"]

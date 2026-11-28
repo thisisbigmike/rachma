@@ -57,9 +57,9 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
   // ---------- x402 paywall (USDC on Solana) ----------
   if (config.x402.enabled) {
     const { paymentMiddleware, x402ResourceServer } = await import("@x402/hono");
-    const { HTTPFacilitatorClient } = await import("@x402/core/server");
+    const { ConfirmingFacilitatorClient } = await import("./facilitator.ts");
     const { ExactSvmScheme } = await import("@x402/svm/exact/server");
-    const server = new x402ResourceServer(new HTTPFacilitatorClient({ url: config.x402.facilitatorUrl })).register(
+    const server = new x402ResourceServer(new ConfirmingFacilitatorClient({ url: config.x402.facilitatorUrl })).register(
       config.x402.network,
       new ExactSvmScheme(),
     );

@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-rachma = "GHLXRMsKRTpsU353G9Q8sdqZ5idfqnuB3pKr8WQvorqm"
+rachma = "3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4"
 
 [programs.devnet]
-rachma = "GHLXRMsKRTpsU353G9Q8sdqZ5idfqnuB3pKr8WQvorqm"
+rachma = "3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4"
 
 [provider]
 cluster = "devnet"
