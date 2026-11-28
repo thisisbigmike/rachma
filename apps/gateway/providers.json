@@ -7,7 +7,7 @@
       "model": "llama-3.3-70b",
       "kind": "mock",
       "priceUsd": 0.004,
-      "stakeUsd": 50,
+      "stakeUsd": 5,
       "enabled": true
     },
     {
@@ -16,7 +16,7 @@
       "model": "llama-3.3-70b",
       "kind": "mock",
       "priceUsd": 0.003,
-      "stakeUsd": 50,
+      "stakeUsd": 5,
       "enabled": true
     },
     {
@@ -25,7 +25,7 @@
       "model": "llama-3.3-70b",
       "kind": "mock",
       "priceUsd": 0.001,
-      "stakeUsd": 50,
+      "stakeUsd": 5,
       "enabled": true,
       "$demo": "The cheater: claims llama-3.3-70b, actually serves a small model.",
       "cheat": { "servesModel": "llama-3.1-8b" }
@@ -78,7 +78,7 @@
     "What is 17 multiplied by 23? Show the working briefly."
   ],
   "staking": {
-    "minStakeUsd": 10,
+    "minStakeUsd": 2,
     "slashBps": 2000
   }
 }

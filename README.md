@@ -41,7 +41,7 @@ The default market has three mock providers that run offline:
 | Kora GPU | $0.003 | honest `llama-3.3-70b` |
 | **BudgetLlama** | **$0.001** | claims `llama-3.3-70b`, actually serves `llama-3.1-8b` |
 
-`pnpm demo` shows the market, runs a spot-check (BudgetLlama fails with similarity 0.15 and loses $10 of stake), routes at a minimum reputation of 90% (BudgetLlama is excluded, Kora is picked), spends a $0.02 budget while checking every receipt signature, then posts the Merkle root and proves one receipt's inclusion.
+`pnpm demo` shows the market, runs a spot-check (BudgetLlama fails with similarity 0.15 and loses $1 of its $5 devnet stake), routes at a minimum reputation of 90% (BudgetLlama is excluded, Kora is picked), spends a $0.02 budget while checking every receipt signature, then posts the Merkle root and proves one receipt's inclusion.
 
 ## API
 
@@ -100,6 +100,8 @@ Each call now returns `402 Payment Required` with that provider's own price and 
 Sometimes the facilitator answers `settlement_pending`. The x402 SDK then calls `settle` again, and the hosted x402.org facilitator rejects that second call with `AlreadyProcessed`, even though the transfer already landed. The agent pays and gets a 402. To prevent this, the gateway uses its own facilitator client (`apps/gateway/src/facilitator.ts`), which confirms a pending transfer on-chain itself instead of letting the SDK retry. So `SOLANA_RPC_URL` must be on the same cluster as `X402_NETWORK`.
 
 ## On-chain (Anchor, devnet)
+
+Deployed on devnet: [`3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4`](https://explorer.solana.com/address/3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4?cluster=devnet). The config is initialized with a minimum stake of $2 and a 20% slash, and the three demo providers are registered with $5 of devnet USDC stake each. Only the operator key that deployed it can record checks, so to run the gateway in anchor mode yourself, deploy your own copy:
 
 ```bash
 anchor build && anchor keys sync      # sets your own program ID in lib.rs + Anchor.toml
