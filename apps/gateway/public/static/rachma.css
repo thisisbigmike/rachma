@@ -1032,6 +1032,20 @@ button.toggle {
 .wallet-opt:disabled:hover {
   background: var(--card);
 }
+.wallet-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  margin-right: 10px;
+  object-fit: contain;
+  flex: none;
+}
+.modal-card .caption a,
+.modal-card .empty a {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .wallet-mark {
   width: 32px;
   height: 32px;

@@ -720,7 +720,7 @@ async function playground(r) {
         const w = await walletForPayment();
         pending(`Approve the payment in ${w.name}…`);
         const pay = await loadPay();
-        res = await pay.payingFetch(w.provider)("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        res = await pay.payingFetch(w.payer())("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
         paymentTx = pay.paymentTx(res);
       } else {
         res = await api.post("/v1/chat/completions", body);
@@ -811,27 +811,106 @@ function chatItem(m) {
 }
 
 // ---------- wallets and sign-in ----------
-const WALLETS = [
-  { id: "phantom", name: "Phantom", get: () => window.phantom?.solana ?? (window.solana?.isPhantom ? window.solana : null), url: "https://phantom.com/download" },
-  { id: "solflare", name: "Solflare", get: () => (window.solflare?.isSolflare ? window.solflare : null), url: "https://solflare.com/download" },
-  { id: "backpack", name: "Backpack", get: () => window.backpack ?? null, url: "https://backpack.app/download" },
+// Wallets announce themselves through Wallet Standard, with their own name and icon.
+// Older wallets that only inject window.* objects are kept as a fallback.
+const stdWallets = [];
+const solanaStd = (w) => w?.chains?.some((c) => String(c).startsWith("solana:")) && w.features?.["standard:connect"] && w.features?.["solana:signMessage"];
+function registerWallets(...wallets) {
+  for (const w of wallets) if (solanaStd(w) && !stdWallets.includes(w)) stdWallets.push(w);
+  app.onWallets?.();
+  return () => {};
+}
+window.addEventListener("wallet-standard:register-wallet", (e) => {
+  try {
+    e.detail?.({ register: registerWallets });
+  } catch {}
+});
+try {
+  window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: { register: registerWallets } }));
+} catch {}
+
+const LEGACY = [
+  { name: "Phantom", get: () => window.phantom?.solana ?? (window.solana?.isPhantom ? window.solana : null) },
+  { name: "Solflare", get: () => (window.solflare?.isSolflare ? window.solflare : null) },
+  { name: "Backpack", get: () => window.backpack ?? null },
+];
+const GET_WALLETS = [
+  ["Phantom", "https://phantom.com/download"],
+  ["Solflare", "https://solflare.com/download"],
+  ["Backpack", "https://backpack.app/download"],
 ];
 const pubkeyOf = (p) => p?.publicKey?.toBase58?.() ?? p?.publicKey?.toString?.() ?? null;
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+const chainId = () => (app.config?.cluster === "mainnet-beta" ? "solana:mainnet" : `solana:${app.config?.cluster ?? "devnet"}`);
+/** Only the wallet's own image data, never a remote URL. */
+const safeIcon = (src) => (typeof src === "string" && /^data:image\/(svg\+xml|png|webp|jpeg|gif)[;,]/.test(src) ? src : null);
+
+/** A Wallet Standard wallet, in the shape the app uses. */
+function stdWallet(w) {
+  let account = null;
+  const pick = (accounts) => accounts?.find((a) => a.chains?.some((c) => String(c).startsWith("solana:"))) ?? accounts?.[0] ?? null;
+  return {
+    name: w.name,
+    icon: safeIcon(w.icon),
+    async connect(silent = false) {
+      account = pick(w.accounts);
+      if (!account) account = pick((await w.features["standard:connect"].connect(silent ? { silent: true } : undefined))?.accounts);
+      if (!account) throw new Error(`${w.name} didn't share an account`);
+      return account.address;
+    },
+    async signMessage(bytes) {
+      const [out] = await w.features["solana:signMessage"].signMessage({ account, message: bytes });
+      return out.signature;
+    },
+    payer() {
+      const f = w.features["solana:signTransaction"];
+      if (!f) throw new Error(`${w.name} can't sign transactions, so it can't pay. Try Phantom, Solflare or Backpack.`);
+      return { address: account.address, signTransactionBytes: async (wire) => (await f.signTransaction({ account, transaction: wire, chain: chainId() }))[0].signedTransaction };
+    },
+    disconnect: () => w.features["standard:disconnect"]?.disconnect?.(),
+  };
+}
+/** A wallet that only injects a window.* provider. */
+function legacyWallet(name, p) {
+  return {
+    name,
+    icon: null,
+    async connect() {
+      if (!pubkeyOf(p)) await p.connect();
+      const pk = pubkeyOf(p);
+      if (!pk) throw new Error(`${name} didn't share an account`);
+      return pk;
+    },
+    async signMessage(bytes) {
+      const out = await p.signMessage(bytes, "utf8");
+      return out?.signature ?? out;
+    },
+    payer: () => p,
+    disconnect: () => p.disconnect?.(),
+  };
+}
+/** Every wallet in this browser: Wallet Standard ones first, then injected ones not already listed. */
+function walletList() {
+  const list = stdWallets.map(stdWallet);
+  for (const L of LEGACY) {
+    const p = L.get();
+    if (p && !list.some((w) => w.name.toLowerCase().includes(L.name.toLowerCase()))) list.push(legacyWallet(L.name, p));
+  }
+  return list;
+}
 function rememberedWallet() {
-  let id = null;
+  let name = null;
   try {
-    id = localStorage.getItem("rachma.wallet");
+    name = localStorage.getItem("rachma.wallet");
   } catch {}
-  const w = WALLETS.find((x) => x.id === id && x.get()) ?? WALLETS.find((x) => x.get());
-  return w ? { ...w, provider: w.get() } : null;
+  const list = walletList();
+  return list.find((w) => w.name === name) ?? list[0] ?? null;
 }
 /** The connected wallet, checked against the signed-in account. */
 async function walletForPayment() {
   const w = rememberedWallet();
   if (!w) throw new Error("No Solana wallet found in this browser. Install Phantom, Solflare or Backpack.");
-  if (!pubkeyOf(w.provider)) await w.provider.connect();
-  const pk = pubkeyOf(w.provider);
+  const pk = await w.connect(true).catch(() => w.connect());
   if (pk !== app.me.wallet) throw new Error(`${w.name} is on ${short(pk)}, but you signed in as ${short(app.me.wallet)}. Switch accounts in ${w.name}, or sign out and sign in again.`);
   return w;
 }
@@ -886,7 +965,7 @@ document.addEventListener("click", (e) => {
 async function signOut() {
   await api.post("/v1/auth/logout").catch(() => {});
   try {
-    await rememberedWallet()?.provider?.disconnect?.();
+    await rememberedWallet()?.disconnect?.();
   } catch {}
   app.me = null;
   chat.loadedFor = undefined;
@@ -899,6 +978,7 @@ async function signOut() {
 function openSignIn() {
   const box = $("#modal");
   const close = () => {
+    app.onWallets = null;
     box.innerHTML = "";
   };
   const frame = (inner) => {
@@ -908,17 +988,25 @@ function openSignIn() {
     $("#modal-bg").addEventListener("click", (e) => e.target.id === "modal-bg" && close());
   };
   const choose = (error) => {
+    const wallets = walletList();
+    const get = GET_WALLETS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noreferrer">${n}</a>`).join(" · ");
     frame(`<p class="secondary">Sign in with a Solana wallet. You'll sign a short message to prove it's yours. No transaction, no fee. The first time, this creates your account.</p>
       ${error ? `<p class="form-error">${esc(error)}</p>` : ""}
-      <div class="stack-sm" style="gap:8px">${WALLETS.map((w) => {
-        const found = !!w.get();
-        return found
-          ? `<button class="wallet-opt" data-wallet="${w.id}"><span class="row"><span class="wallet-mark">${w.name[0]}</span>${w.name}</span><span class="caption">Detected</span></button>`
-          : `<a class="wallet-opt" href="${w.url}" target="_blank" rel="noreferrer"><span class="row"><span class="wallet-mark">${w.name[0]}</span>${w.name}</span><span class="caption">Install ${icon("open_in_new")}</span></a>`;
-      }).join("")}</div>
+      ${
+        wallets.length
+          ? `<div class="stack-sm" style="gap:8px" id="wallet-list">${wallets
+              .map(
+                (w, i) =>
+                  `<button class="wallet-opt" data-wallet="${i}"><span class="row">${w.icon ? `<img class="wallet-icon" src="${esc(w.icon)}" alt="" />` : `<span class="wallet-mark">${esc(w.name[0])}</span>`}${esc(w.name)}</span><span class="caption">Detected</span></button>`,
+              )
+              .join("")}</div>
+            <p class="caption">Don't see yours? Get ${get}.</p>`
+          : `<div class="empty" id="wallet-list">No Solana wallet found in this browser.<br />Install ${get}, then reload this page.</div>`
+      }
       <p class="caption">Rachma runs on Solana ${esc(app.config.cluster)}. Paying for calls needs devnet USDC in the same wallet.</p>`);
-    for (const b of box.querySelectorAll("[data-wallet]")) b.addEventListener("click", () => connectAndSign(b.dataset.wallet));
+    for (const b of box.querySelectorAll("[data-wallet]")) b.addEventListener("click", () => connectAndSign(wallets[Number(b.dataset.wallet)]));
     box.querySelector("[data-wallet]")?.focus();
+    app.onWallets = () => choose(error);
   };
   const busy = (text) => frame(`<div class="step-note"><span class="spinner"></span>${esc(text)}</div>`);
   const profile = (error) => {
@@ -947,24 +1035,20 @@ function openSignIn() {
     toast(msg);
     render();
   };
-  async function connectAndSign(id) {
-    const w = WALLETS.find((x) => x.id === id);
-    const p = w?.get();
-    if (!p) return choose(`${w?.name ?? "That wallet"} isn't available in this browser.`);
+  async function connectAndSign(w) {
+    if (!w) return choose("That wallet isn't available in this browser.");
+    app.onWallets = null;
     try {
       busy(`Connecting to ${w.name}…`);
-      await p.connect();
-      const wallet = pubkeyOf(p);
-      if (!wallet) throw new Error(`${w.name} didn't share an account`);
+      const wallet = await w.connect();
       try {
-        localStorage.setItem("rachma.wallet", id);
+        localStorage.setItem("rachma.wallet", w.name);
       } catch {}
       const nonce = await api.post("/v1/auth/nonce", { wallet });
       const { message, error } = await nonce.json();
       if (!nonce.ok) throw new Error(error);
       busy(`Approve the sign-in message in ${w.name}…`);
-      const out = await p.signMessage(new TextEncoder().encode(message), "utf8");
-      const signature = out?.signature ?? out;
+      const signature = await w.signMessage(new TextEncoder().encode(message));
       busy("Checking the signature…");
       const res = await api.post("/v1/auth/verify", { wallet, message, signature: b64(new Uint8Array(signature)) });
       const d = await res.json();
