@@ -123,8 +123,8 @@ export function createAccounts(db: DatabaseSync, registry: Registry, cluster: st
       if (!isWallet(wallet) || typeof message !== "string" || typeof signature !== "string") return c.json({ error: "wallet, message and signature are required" }, 400);
       const nonce = /^Nonce: ([0-9a-f]{32})$/m.exec(message)?.[1];
       const row = nonce ? (q.takeNonce.get(nonce) as { wallet: string; message: string; expires_at: number } | undefined) : undefined;
-      if (!row || row.wallet !== wallet || row.message !== message) return c.json({ error: "this sign-in request is unknown or was already used — try again" }, 401);
-      if (row.expires_at < Date.now()) return c.json({ error: "this sign-in request expired — try again" }, 401);
+      if (!row || row.wallet !== wallet || row.message !== message) return c.json({ error: "this sign-in request is unknown or was already used. Try again" }, 401);
+      if (row.expires_at < Date.now()) return c.json({ error: "this sign-in request expired. Try again" }, 401);
       const sig = bs58.encode(Buffer.from(signature, "base64"));
       if (!verifyBytes(new TextEncoder().encode(message), sig, wallet)) return c.json({ error: "the signature does not match this wallet" }, 401);
 

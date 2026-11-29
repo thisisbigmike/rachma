@@ -85,13 +85,13 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
     app.use(
       paymentMiddleware(
         {
-          "POST /v1/providers/:id/chat/completions": { accepts, description: "Rachma verified inference — one call", mimeType: "application/json", serviceName: "Rachma" },
-          "POST /v1/chat/completions": { accepts, description: "Rachma verified inference — auto-routed", mimeType: "application/json", serviceName: "Rachma" },
+          "POST /v1/providers/:id/chat/completions": { accepts, description: "Rachma verified inference, one call", mimeType: "application/json", serviceName: "Rachma" },
+          "POST /v1/chat/completions": { accepts, description: "Rachma verified inference, auto-routed", mimeType: "application/json", serviceName: "Rachma" },
         },
         server,
       ),
     );
-    console.log(`[x402] paywall on — ${config.x402.network} via ${config.x402.facilitatorUrl}`);
+    console.log(`[x402] paywall on: ${config.x402.network} via ${config.x402.facilitatorUrl}`);
   } else {
     console.log("[x402] paywall OFF (free local mode). Set X402_ENABLED=true for USDC payments.");
   }

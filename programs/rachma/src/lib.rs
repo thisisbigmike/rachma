@@ -1,4 +1,4 @@
-//! Rachma — provider registry, stake, receipts and reputation for a verified inference marketplace.
+//! Rachma: provider registry, stake, receipts and reputation for a verified inference marketplace.
 //!
 //! What lives on-chain:
 //!   * Provider identity (authority = the ed25519 key that signs every receipt) and listed price/model

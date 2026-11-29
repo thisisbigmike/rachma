@@ -1,7 +1,7 @@
 /**
  * Demo script for the pitch video. No LLM needed: a budgeted "agent" loop.
  *
- *   1. Show the market — the cheater (BudgetLlama) is the cheapest.
+ *   1. Show the market: the cheater (BudgetLlama) is the cheapest.
  *   2. Run a spot-check → cheater fails, gets slashed, reputation drops.
  *   3. Agent routes with min reputation 90% → cheater excluded, honest provider picked.
  *   4. Agent spends its budget, checking every receipt signature locally.

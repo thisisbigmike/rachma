@@ -2,7 +2,7 @@
   "name": "rachma",
   "private": true,
   "version": "0.1.0",
-  "description": "Rachma — verified inference marketplace for AI agents, settled on Solana",
+  "description": "Rachma: verified inference marketplace for AI agents, settled on Solana",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "scripts": {

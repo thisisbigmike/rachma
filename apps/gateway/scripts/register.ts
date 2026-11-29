@@ -1,7 +1,7 @@
 /**
  * One-time on-chain setup (devnet):
- *   1. initialize  — config PDA: verifier = operator, min stake, slash %, treasury
- *   2. register_provider — for every enabled provider, stakes USDC into its vault PDA
+ *   1. initialize: config PDA with verifier = operator, min stake, slash %, treasury
+ *   2. register_provider: for every enabled provider, stakes USDC into its vault PDA
  *
  * Needs: `anchor build && anchor deploy`, funded keys (see `pnpm keys`), CHAIN_MODE=anchor in .env.
  */
@@ -50,7 +50,7 @@ for (const p of market.providers) {
   }
   const source = await getOrCreateAssociatedTokenAccount(connection, operator, mint, kp.publicKey);
   if (Number(source.amount) < p.stakeUsd * 1e6) {
-    console.log(`${p.id}: needs ${p.stakeUsd} USDC at ${kp.publicKey.toBase58()} (has ${Number(source.amount) / 1e6}) — skipped`);
+    console.log(`${p.id}: needs ${p.stakeUsd} USDC at ${kp.publicKey.toBase58()} (has ${Number(source.amount) / 1e6}), skipped`);
     continue;
   }
   const [vault] = PublicKey.findProgramAddressSync([Buffer.from("vault"), providerPda.toBuffer()], program.programId);

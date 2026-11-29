@@ -99,7 +99,7 @@ export class RachmaClient {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (res.status === 402) throw new Error("402 Payment Required — set SVM_PRIVATE_KEY (a wallet with devnet USDC) to pay");
+    if (res.status === 402) throw new Error("402 Payment Required. Set SVM_PRIVATE_KEY (a wallet with devnet USDC) to pay");
     if (!res.ok) throw new Error(`inference failed: ${res.status} ${await res.text()}`);
     const data = (await res.json()) as ChatResponse & { rachma: { provider: ProviderListing; receipt: Receipt; latencyMs: number } };
     const content = data.choices[0]?.message.content ?? "";

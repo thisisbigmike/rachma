@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rachma — inference you can verify</title>
+    <title>Rachma: inference you can verify</title>
     <meta name="description" content="AI agents pay per call in USDC. Providers stake on Solana. A provider caught serving the wrong model loses its stake, on-chain." />
     <link rel="icon" href="/static/logo.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -191,7 +191,7 @@
         <div class="frame">
           <div class="frame-bar"><span class="caption" id="lp-frame-title">From the devnet demo run · llama-3.3-70b · min reputation 90%</span><span class="pill ok"><i></i>Receipts signed</span></div>
           <div class="frame-body">
-            <span class="caption" id="lp-frame-note">BudgetLlama not picked — reputation 0% after a failed check</span>
+            <span class="caption" id="lp-frame-note">BudgetLlama not picked: reputation 0% after a failed check</span>
             <div class="msg-user">Translate ‘payment received’ into Yoruba.</div>
             <div class="msg-meta">
               <div id="lp-frame-route"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span>Routed to <b>Kora GPU</b> · $0.003 · reputation 100%</div>
@@ -308,9 +308,9 @@
           document.getElementById("lp-frame-title").textContent = `Latest call on this gateway · ${new Date(c.at).toLocaleString()}`;
           document.getElementById("lp-frame-note").textContent = "Routed to the cheapest provider above the reputation floor";
           document.getElementById("lp-frame-route").innerHTML = `${icon("alt_route")}Routed to <b>${esc(c.provider)}</b> · $${(c.priceMicroUsd / 1e6).toFixed(3)}${c.reputation == null ? "" : ` · reputation ${Math.round(c.reputation * 100)}%`}`;
-          document.getElementById("lp-frame-pay").innerHTML = `${icon("payments")}${cfg.x402.enabled ? `Paid $${(c.priceMicroUsd / 1e6).toFixed(3)} in USDC over x402` : "Free local mode — no payment taken"}`;
+          document.getElementById("lp-frame-pay").innerHTML = `${icon("payments")}${cfg.x402.enabled ? `Paid $${(c.priceMicroUsd / 1e6).toFixed(3)} in USDC over x402` : "Free local mode, no payment taken"}`;
           document.getElementById("lp-frame-receipt").innerHTML = `${icon("receipt_long")}Receipt <a class="mono" href="/app#/receipts/${esc(c.receiptId)}">${esc(short(c.receiptId, 12, 4))}</a><span class="pill ok"><i></i>Signed by the provider</span>`;
-          document.querySelector(".frame .msg-user").textContent = "Latest prompt is private — open the receipt to verify it.";
+          document.querySelector(".frame .msg-user").textContent = "Latest prompt is private. Open the receipt to verify it.";
         }
         const rows = [];
         if (stats.lastSlash && onchain(stats.lastSlash.chainTx))

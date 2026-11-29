@@ -47,7 +47,7 @@ The devnet transactions linked above carry their own on-chain timestamps.
 ```
 apps/gateway        Hono gateway: OpenAI-compatible API, x402 paywall, router, receipts, verifier, web app (landing at /, app at /app)
 apps/mcp            MCP server (agents use Rachma as tools) + scripted demo for the pitch video
-packages/shared     receipts, Merkle tree, reputation, similarity — shared by gateway and clients
+packages/shared     receipts, Merkle tree, reputation, similarity (shared by gateway and clients)
 packages/client     RachmaClient: discover, route, pay (x402), check receipts
 programs/rachma     Anchor program: config, provider registry, stake vault, receipt roots, checks + slashing
 ```
@@ -57,7 +57,7 @@ programs/rachma     Anchor program: config, provider registry, stake vault, rece
 ```bash
 pnpm install
 cp .env.example .env
-pnpm dev          # gateway on http://localhost:8402 — landing page at /, the app at /app
+pnpm dev          # gateway on http://localhost:8402: landing page at /, the app at /app
 pnpm demo         # in a second terminal: the full agent story
 ```
 

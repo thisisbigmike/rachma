@@ -49,7 +49,7 @@ function explorer(kind, id) {
   return `https://explorer.solana.com/${kind}/${id}${c === "mainnet-beta" ? "" : `?cluster=${c}`}`;
 }
 function addr(value, kind = "address", a = 6, b = 4) {
-  if (!value) return `<span class="caption">—</span>`;
+  if (!value) return `<span class="caption">n/a</span>`;
   const url = explorer(kind, value);
   const local = String(value).startsWith("mem_");
   return `<span class="addr">${esc(short(value, a, b))}${local ? ` <span class="caption">(local)</span>` : ""}
@@ -268,7 +268,7 @@ async function render() {
   setMenu(false);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.route === (r.name === "providers" ? "market" : r.name));
   $("#crumb").textContent = titles[r.name];
-  document.title = `Rachma — ${titles[r.name].toLowerCase()}`;
+  document.title = `Rachma · ${titles[r.name].toLowerCase()}`;
   try {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
@@ -320,7 +320,7 @@ async function market() {
     });
     const r = await api.get(`/v1/route?${q}`).catch(() => null);
     if (!r) return;
-    const ex = r.excluded.map((e) => `${esc(providerName(e.id))} — ${esc(e.reason)}`).join(" · ");
+    const ex = r.excluded.map((e) => `${esc(providerName(e.id))}: ${esc(e.reason)}`).join(" · ");
     $("#rt-out").innerHTML = r.pick
       ? `<div class="row"><span>Picked <b>${esc(r.pick.name)}</b> · ${price(r.pick.priceUsd)} a call</span>${pill("ok", `Reputation ${pct(r.pick.reputation)}`)}</div>${ex ? `<span class="caption">Not picked: ${ex}</span>` : ""}`
       : `<div class="row">${pill("pending", "No provider qualifies")}</div><span class="caption">${ex || "No providers listed for this model."}</span>`;
@@ -371,7 +371,7 @@ async function market() {
 function checkLine(c) {
   return `<div class="spread" style="padding:12px 0;border-bottom:1px solid var(--line)">
     <div class="row">${c.passed ? pill("ok", "Passed") : pill("bad", "Failed")}<span>${esc(providerName(c.providerId))}</span>
-      <span class="caption">similarity ${c.similarity == null ? "—" : c.similarity.toFixed(2)}${c.slashedUsd ? ` · ${usd(c.slashedUsd)} slashed to treasury` : ""} · ${ago(c.timestamp)}</span></div>
+      <span class="caption">similarity ${c.similarity == null ? "n/a" : c.similarity.toFixed(2)}${c.slashedUsd ? ` · ${usd(c.slashedUsd)} slashed to treasury` : ""} · ${ago(c.timestamp)}</span></div>
     ${c.chainTx ? addr(c.chainTx, "tx") : `<span class="caption">not recorded</span>`}</div>`;
 }
 view.addEventListener("click", (e) => {
@@ -406,9 +406,9 @@ async function verification() {
       ? `<section class="card stack-sm"><div class="spread"><div class="row">${pill("bad", fail.slashedUsd ? "Failed · slashed" : "Failed")}<span class="caption">${ago(fail.timestamp)}</span></div>${fail.chainTx ? addr(fail.chainTx, "tx") : ""}</div>
         <p><b>${esc(providerName(fail.providerId))}</b> failed a spot-check: ${esc(fail.reason)}.${fail.slashedUsd ? ` ${usd(fail.slashedUsd)} moved from its stake vault to the treasury.` : ""}</p>
         <div class="grid-4" style="padding-top:12px;border-top:1px solid var(--line)">
-          <div class="field"><span class="caption">Model claimed</span><span class="mono">${esc(fp?.model ?? "—")}</span></div>
+          <div class="field"><span class="caption">Model claimed</span><span class="mono">${esc(fp?.model ?? "n/a")}</span></div>
           <div class="field"><span class="caption">Provider</span>${addr(fp?.signer)}</div>
-          <div class="field"><span class="caption">Similarity</span><span>${fail.similarity?.toFixed(2) ?? "—"} <span class="caption">needs ${cfg.threshold.toFixed(2)}</span></span></div>
+          <div class="field"><span class="caption">Similarity</span><span>${fail.similarity?.toFixed(2) ?? "n/a"} <span class="caption">needs ${cfg.threshold.toFixed(2)}</span></span></div>
           <div class="field"><span class="caption">Evidence</span>${addr(fail.evidenceHash, "none", 8, 4)}</div>
         </div></section>`
       : "";
@@ -420,7 +420,7 @@ async function verification() {
             return `<div class="feed-row">
             <div>${c.passed ? pill("ok", "Passed") : pill("bad", "Failed")}</div>
             <div class="cell-name"><a href="#/providers/${esc(c.providerId)}">${esc(providerName(c.providerId))}</a><span class="addr">${esc(short(p?.signer))}</span></div>
-            <div><div class="spread caption"><span>Similarity</span><span>${c.similarity == null ? "—" : s.toFixed(2)}</span></div>
+            <div><div class="spread caption"><span>Similarity</span><span>${c.similarity == null ? "n/a" : s.toFixed(2)}</span></div>
               <div class="sim"><b style="width:${Math.min(100, s * 100)}%"></b><u style="left:${cfg.threshold * 100}%"></u></div><span class="mono-sm">threshold ${cfg.threshold.toFixed(2)}</span></div>
             <div class="caption">${c.slashedUsd ? `${usd(c.slashedUsd)} slashed` : "No penalty"}<br />${ago(c.timestamp)}</div>
             <div>${c.chainTx ? addr(c.chainTx, "tx") : `<span class="caption">${esc(c.reason)}</span>`}</div></div>`;
@@ -439,7 +439,7 @@ async function receipts(r) {
     <section class="stack-sm"><h2 class="section-title">Receipts</h2>
       <div class="table-wrap"><table class="table"><thead><tr><th>Receipt</th><th>Provider</th><th>Price</th><th>Signature</th><th>Batch root</th><th>When</th></tr></thead><tbody id="rc-rows"></tbody></table></div></section>
     <section class="card stack-sm"><h2 class="section-title">Check any receipt</h2>
-      <p class="secondary">Paste a receipt as JSON — on its own to check the provider's signature, or as <span class="mono">{ "receipt", "proof", "root" }</span> to also check that it is in a batch root.</p>
+      <p class="secondary">Paste a receipt as JSON. On its own, it checks the provider's signature; as <span class="mono">{ "receipt", "proof", "root" }</span>, it also checks that the receipt is in a batch root.</p>
       <textarea class="textarea" id="rc-input" placeholder='{ "receipt": { … }, "proof": ["…"], "root": "…" }'></textarea>
       <div class="row"><button class="btn btn-primary" id="rc-check">Check receipt</button><button class="btn" id="rc-sample">Load latest receipt</button><span id="rc-result"></span></div>
     </section>
@@ -522,7 +522,7 @@ async function receiptDrawer(id) {
     <div class="kv"><span class="caption">Price</span><span>$${(x.priceMicroUsd / 1e6).toFixed(4)} USDC</span></div>
     <div class="kv"><span class="caption">Request hash (sha256)</span><span class="mono">${esc(x.requestHash)}</span></div>
     <div class="kv"><span class="caption">Response hash (sha256)</span><span class="mono">${esc(x.responseHash)}</span></div>
-    <div class="kv"><span class="caption">Payment reference</span><span class="mono">${x.paymentRef ? esc(x.paymentRef) : "None — free local mode"}</span></div>
+    <div class="kv"><span class="caption">Payment reference</span><span class="mono">${x.paymentRef ? esc(x.paymentRef) : "None (free local mode)"}</span></div>
     <div class="kv" style="border:0"><span class="caption">Merkle inclusion</span>
       ${
         inc
@@ -578,7 +578,7 @@ async function providerView(r) {
       <div class="stat"><b>${usd(p.stakeUsd)}</b><span class="caption">staked${slashed ? ` · ${usd(slashed)} slashed to treasury` : ""}</span></div>
       <div class="stat"><b>${pct(p.reputation)}</b><span class="caption">reputation</span></div>
       <div class="stat"><b>${p.calls}</b><span class="caption">paid calls · ${usd(p.calls * p.priceUsd, 3)} earned</span></div>
-      <div class="stat"><b>${p.avgLatencyMs == null ? "—" : `${Math.round(p.avgLatencyMs)} ms`}</b><span class="caption">average latency</span></div>
+      <div class="stat"><b>${p.avgLatencyMs == null ? "n/a" : `${Math.round(p.avgLatencyMs)} ms`}</b><span class="caption">average latency</span></div>
     </div>
     <section class="card-quiet stack-sm"><div class="spread"><h2 class="section-title">Reputation after each check</h2><span class="caption">passed ÷ (passed + 3 × failed) · starts at 50%</span></div>${chart}</section>
     <section class="stack-sm">
@@ -652,7 +652,7 @@ async function playground(r) {
     <div class="composer-wrap">
       <div class="spread caption" style="padding:0 6px 8px" id="pg-note"></div>
       <div class="composer">
-        <textarea id="pg-input" rows="2" placeholder="Ask anything — routed to the cheapest verified provider"></textarea>
+        <textarea id="pg-input" rows="2" placeholder="Ask anything. Rachma routes it to the cheapest verified provider."></textarea>
         <div class="composer-bar">
           <div class="row">
             <label class="chip-select">${icon("tune")}<select id="pg-model">${models.map((m) => `<option ${m === model ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
@@ -789,7 +789,7 @@ function chatItem(m) {
     return `<div class="msg-bot card stack-sm"><div class="row">${pill("pending", "Payment required")}<span>${m.amount != null ? `$${m.amount.toFixed(3)} USDC` : "USDC"} to ${esc(m.provider ?? "the provider")}</span></div>
       <div class="secondary">${
         m.reason
-          ? `The payment didn't go through${/simulation_failed|insufficient/i.test(m.reason) ? " — the transfer failed its check, usually because the wallet holds no devnet USDC" : `: ${esc(m.reason)}`}. Make sure your wallet is on devnet and holds devnet USDC (faucet.circle.com).`
+          ? `The payment didn't go through${/simulation_failed|insufficient/i.test(m.reason) ? ": the transfer failed its check, usually because the wallet holds no devnet USDC" : `: ${esc(m.reason)}`}. Make sure your wallet is on devnet and holds devnet USDC (faucet.circle.com).`
           : app.me
             ? "The payment didn't go through. Check that your wallet is on devnet and holds devnet USDC."
             : "This gateway charges per call over x402. Sign in with a Solana wallet to pay from the browser, or let an agent pay through MCP or RachmaClient."
@@ -804,7 +804,7 @@ function chatItem(m) {
           ? m.paid.tx
             ? `Paid ${price(m.paid.usd)} USDC from your wallet ${addr(m.paid.tx, "tx")}`
             : `Paid ${price(m.paid.usd)} USDC over x402`
-          : "Free local mode — no payment taken"
+          : "Free local mode, no payment taken"
       }</div>
       <div>${icon("receipt_long")}Receipt <a class="mono" href="#/receipts/${esc(m.receipt)}">${esc(short(m.receipt, 12, 4))}</a>${m.valid == null ? "" : m.valid ? pill("ok", "Signature valid") : pill("bad", "Signature invalid")}</div>
     </div></div>`;
@@ -908,7 +908,7 @@ function openSignIn() {
     $("#modal-bg").addEventListener("click", (e) => e.target.id === "modal-bg" && close());
   };
   const choose = (error) => {
-    frame(`<p class="secondary">Sign in with a Solana wallet. You'll sign a short message to prove it's yours — no transaction, no fee. The first time, this creates your account.</p>
+    frame(`<p class="secondary">Sign in with a Solana wallet. You'll sign a short message to prove it's yours. No transaction, no fee. The first time, this creates your account.</p>
       ${error ? `<p class="form-error">${esc(error)}</p>` : ""}
       <div class="stack-sm" style="gap:8px">${WALLETS.map((w) => {
         const found = !!w.get();
@@ -922,7 +922,7 @@ function openSignIn() {
   };
   const busy = (text) => frame(`<div class="step-note"><span class="spinner"></span>${esc(text)}</div>`);
   const profile = (error) => {
-    frame(`<p class="secondary">Wallet verified: <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span>. One last step — tell us who you are.</p>
+    frame(`<p class="secondary">Wallet verified: <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span>. One last step: tell us who you are.</p>
       ${error ? `<p class="form-error">${esc(error)}</p>` : ""}
       <label class="field"><span class="caption">Display name</span><input class="input" id="su-name" maxlength="40" placeholder="Ada's agents" /></label>
       <label class="field"><span class="caption">What brings you here</span><select class="select" id="su-role">${Object.entries(roleLabel).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
@@ -1044,7 +1044,7 @@ async function account() {
 
 // ---------- Provider console ----------
 async function consoleView() {
-  if (!app.me) return signInPrompt("Provider console", "Sign in with the wallet that runs your provider to see your listing, stake and earnings — or to ask to list a model.");
+  if (!app.me) return signInPrompt("Provider console", "Sign in with the wallet that runs your provider to see your listing, stake and earnings, or to ask to list a model.");
   const p = app.me.provider;
   if (p) {
     const d = await api.get(`/v1/providers/${encodeURIComponent(p.id)}`);
@@ -1066,7 +1066,7 @@ async function consoleView() {
     return;
   }
   view.innerHTML = `<div class="view stack">
-    <div><h1 class="page-title">Provider console</h1><p class="secondary">Your wallet <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span> doesn't run a provider yet. Ask to list a model below — after review, you stake USDC on-chain from this wallet and start receiving paid calls.</p></div>
+    <div><h1 class="page-title">Provider console</h1><p class="secondary">Your wallet <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span> doesn't run a provider yet. Ask to list a model below. After review, you stake USDC on-chain from this wallet and start receiving paid calls.</p></div>
     <section class="card stack-sm"><h2 class="section-title">Request a listing</h2>
       <div class="form-grid">
         <label class="field"><span class="caption">Provider name</span><input class="input" id="ap-name" maxlength="60" placeholder="Lagos GPU Co." /></label>
