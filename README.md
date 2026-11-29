@@ -37,13 +37,14 @@ All of Rachma was built during the hackathon, starting on 2026-11-28. None of it
 | 2026-11-28 | Paid mode on devnet: fixed x402 double-settling, which had charged agents and returned a 402; program built with Anchor 0.32.1 and given its own ID | [`aa67b3b`](https://github.com/thisisbigmike/rachma/commit/aa67b3b) |
 | 2026-11-28 | Program deployed to devnet, config initialized, three providers registered with USDC stake, full demo run with on-chain checks and real payments | [`49d9368`](https://github.com/thisisbigmike/rachma/commit/49d9368) |
 | 2026-11-29 | Demo video, logo, banner and devnet evidence links | [`6256e02`](https://github.com/thisisbigmike/rachma/commit/6256e02) |
+| 2026-11-29 | New web app from the Stitch design: landing page, Market, Verification, Receipts (with Merkle proof view), Provider, Playground, Connect agent | this commit |
 
 The devnet transactions linked above carry their own on-chain timestamps.
 
 ## Layout
 
 ```
-apps/gateway        Hono gateway: OpenAI-compatible API, x402 paywall, router, receipts, verifier, dashboard
+apps/gateway        Hono gateway: OpenAI-compatible API, x402 paywall, router, receipts, verifier, web app (landing at /, app at /app)
 apps/mcp            MCP server (agents use Rachma as tools) + scripted demo for the pitch video
 packages/shared     receipts, Merkle tree, reputation, similarity — shared by gateway and clients
 packages/client     RachmaClient: discover, route, pay (x402), check receipts
@@ -55,7 +56,7 @@ programs/rachma     Anchor program: config, provider registry, stake vault, rece
 ```bash
 pnpm install
 cp .env.example .env
-pnpm dev          # gateway + dashboard on http://localhost:8402
+pnpm dev          # gateway on http://localhost:8402 — landing page at /, the app at /app
 pnpm demo         # in a second terminal: the full agent story
 ```
 
@@ -168,7 +169,7 @@ Set `enabled: true` in `apps/gateway/providers.json` for `openrouter-llama`, `gr
 
 ## Roadmap
 
-1. A Next.js marketplace UI with wallet connect (the current dashboard at `/` is enough for the demo)
+1. Wallet connect in the web app, so a browser can pay the 402 itself (today agents pay through MCP or `RachmaClient`)
 2. x402 `upto` / batch-settlement schemes, so payment is per token rather than per call
 3. Provider self-registration and permissionless listing, with on-chain stake as the gate
 4. Dispute flow: agents submit a bad receipt as evidence, and a challenge triggers a check

@@ -1,107 +1,282 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Rachma — inference you can verify</title>
-<style>
-  :root { --bg:#0b0d10; --panel:#12161b; --line:#222a33; --text:#e8edf2; --mute:#8a96a3; --ok:#3ddc97; --bad:#ff5d6c; --accent:#9b8cff; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
-  header { display:flex; align-items:baseline; gap:12px; padding:20px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  h1 { margin:0; font-size:20px; letter-spacing:.2px; }
-  h1 span { color:var(--accent); }
-  .tag { color:var(--mute); }
-  .pill { margin-left:auto; font-size:12px; color:var(--mute); border:1px solid var(--line); padding:3px 10px; border-radius:99px; }
-  main { padding:20px 24px; display:grid; gap:20px; max-width:1200px; }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  section h2 { margin:0; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); padding:12px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
-  .scroll { overflow-x:auto; }
-  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
-  th, td { text-align:left; padding:9px 16px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { color:var(--mute); font-weight:500; font-size:12px; }
-  tr:last-child td { border-bottom:0; }
-  .ok { color:var(--ok); } .bad { color:var(--bad); } .mute { color:var(--mute); }
-  .bar { display:inline-block; width:70px; height:6px; background:var(--line); border-radius:3px; vertical-align:middle; margin-right:8px; overflow:hidden; }
-  .bar i { display:block; height:100%; background:var(--ok); }
-  button { margin-left:auto; background:var(--accent); color:#0b0d10; border:0; padding:6px 12px; border-radius:6px; font-weight:600; cursor:pointer; }
-  button.ghost { margin-left:0; background:transparent; color:var(--text); border:1px solid var(--line); }
-  code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; color:var(--mute); }
-  .row { display:flex; gap:8px; padding:12px 16px; flex-wrap:wrap; align-items:center; }
-  input { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; min-width:260px; flex:1; }
-  pre { margin:0; padding:12px 16px; color:var(--mute); white-space:pre-wrap; word-break:break-word; font-size:12px; }
-</style>
-</head>
-<body>
-<header>
-  <h1>Rach<span>ma</span></h1>
-  <div class="tag">inference you can verify · settled on Solana</div>
-  <div class="pill" id="mode">…</div>
-</header>
-<main>
-  <section>
-    <h2>Providers <button onclick="sweep()">Run spot-check</button></h2>
-    <div class="scroll"><table id="providers"></table></div>
-  </section>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rachma — inference you can verify</title>
+    <meta name="description" content="AI agents pay per call in USDC. Providers stake on Solana. A provider caught serving the wrong model loses its stake, on-chain." />
+    <link rel="icon" href="/static/logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300,0,0&display=block" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/rachma.css" />
+    <style>
+      body {
+        background: #171717;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 32px;
+      }
+      .lp-nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: #171717;
+        border-bottom: 1px solid var(--line);
+      }
+      .lp-nav .wrap {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 60px;
+      }
+      .lp-links {
+        display: flex;
+        gap: 24px;
+        font-size: 14px;
+        color: var(--text-2);
+      }
+      .lp-links a:hover {
+        color: var(--text);
+      }
+      section.lp {
+        padding: 96px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .lp-hero {
+        text-align: center;
+        padding: 96px 0 72px;
+      }
+      .lp-hero h1 {
+        font-size: 64px;
+        line-height: 72px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        margin: 20px 0 16px;
+      }
+      .lp-hero p.sub {
+        font-size: 19px;
+        line-height: 30px;
+        color: var(--text-2);
+        max-width: 640px;
+        margin: 0 auto 32px;
+      }
+      .frame {
+        max-width: 820px;
+        margin: 56px auto 0;
+        text-align: left;
+        background: var(--canvas);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        overflow: hidden;
+      }
+      .frame-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      .frame-body {
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .quote {
+        font-size: 28px;
+        line-height: 40px;
+        font-weight: 500;
+        text-align: center;
+        max-width: 820px;
+        margin: 0 auto;
+      }
+      .steps {
+        display: flex;
+        flex-direction: column;
+        margin-top: 32px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 56px 180px 1fr;
+        gap: 16px;
+        padding: 22px 0;
+        border-top: 1px solid var(--line);
+        align-items: baseline;
+      }
+      .step b {
+        font-size: 17px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .lp-foot {
+        padding: 32px 0 48px;
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          padding: 0 16px;
+        }
+        .lp-links {
+          display: none;
+        }
+        .lp-hero {
+          padding: 56px 0 40px;
+        }
+        .lp-hero h1 {
+          font-size: 36px;
+          line-height: 44px;
+        }
+        .lp-hero p.sub {
+          font-size: 16px;
+          line-height: 26px;
+        }
+        section.lp {
+          padding: 56px 0;
+        }
+        .quote {
+          font-size: 20px;
+          line-height: 30px;
+        }
+        .step {
+          grid-template-columns: 40px 1fr;
+        }
+        .step p {
+          grid-column: 2;
+        }
+        .two {
+          grid-template-columns: 1fr;
+        }
+        .hero-ctas {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .hero-ctas .btn {
+          justify-content: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="lp-nav">
+      <div class="wrap">
+        <a class="brand" style="padding: 0" href="/"><img src="/static/logo.svg" alt="" />Rachma</a>
+        <nav class="lp-links">
+          <a href="#how">How it works</a><a href="#proof">Proof</a><a href="#agents">For agents</a><a href="#providers">For providers</a>
+          <a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">GitHub</a>
+        </nav>
+        <a class="btn" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer"><span class="material-symbols-outlined">play_circle</span>Watch the demo</a>
+      </div>
+    </header>
 
-  <section>
-    <h2>Try it (routes to the cheapest provider at ≥ 90% reputation)</h2>
-    <div class="row">
-      <input id="prompt" value="Explain proof of history in one sentence." />
-      <button class="ghost" onclick="tryCall()">Send</button>
-    </div>
-    <pre id="out" class="mute">—</pre>
-  </section>
+    <section class="lp lp-hero">
+      <div class="wrap">
+        <span class="pill ok"><i></i>Live on Solana devnet</span>
+        <h1>Inference you can verify.</h1>
+        <p class="sub">AI agents pay per call in USDC. Providers stake on Solana. A provider caught serving the wrong model loses its stake, on-chain.</p>
+        <div class="row hero-ctas" style="justify-content: center">
+          <a class="btn btn-primary" href="/app#/market">Open the market</a>
+          <a class="btn" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer">Watch the demo (84 s)</a>
+        </div>
 
-  <section>
-    <h2>Spot-checks</h2>
-    <div class="scroll"><table id="checks"></table></div>
-  </section>
+        <div class="frame">
+          <div class="frame-bar"><span class="caption">Playground · llama-3.3-70b · min reputation 90%</span><span class="pill ok"><i></i>Receipts signed</span></div>
+          <div class="frame-body">
+            <span class="caption">BudgetLlama not picked — reputation 0% after a failed check</span>
+            <div class="msg-user">Translate ‘payment received’ into Yoruba.</div>
+            <div class="msg-meta">
+              <div><span class="material-symbols-outlined">alt_route</span>Routed to <b>Kora GPU</b> · $0.003 · reputation 100%</div>
+              <div><span class="material-symbols-outlined">payments</span>Paid $0.003 USDC to Kora GPU · <span class="mono">5EZN1Hng…pqWk</span></div>
+              <div><span class="material-symbols-outlined">receipt_long</span>Receipt <span class="mono">rcpt_d20f084…a745</span><span class="pill ok"><i></i>Signature valid</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <section>
-    <h2>Receipts <button onclick="flush()">Post batch on-chain</button></h2>
-    <div class="scroll"><table id="receipts"></table></div>
-  </section>
-</main>
-<script>
-const $ = (id) => document.getElementById(id);
-const short = (s, n = 6) => (s ? `${s.slice(0, n)}…${s.slice(-4)}` : "—");
-const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
+    <section class="lp">
+      <div class="wrap">
+        <p class="quote">Every provider says it runs the big model. Agents can’t see behind an API. A provider can list Llama 3.3 70B, serve a model ten times smaller and keep the difference.</p>
+      </div>
+    </section>
 
-async function load() {
-  const [h, p, c, r] = await Promise.all(["/health", "/v1/providers", "/v1/checks", "/v1/receipts"].map((u) => fetch(u).then((x) => x.json())));
-  $("mode").textContent = `chain: ${h.chain} · payments: ${h.x402 ? "x402 USDC" : "free (local)"}`;
-  $("providers").innerHTML = `<tr><th>Provider</th><th>Model</th><th>Price / call</th><th>Reputation</th><th>Checks</th><th>Stake</th><th>Latency</th><th>Calls</th><th>Status</th></tr>` +
-    p.providers.map((x) => `<tr>
-      <td>${x.name}<br><code>${short(x.signer)}</code></td><td>${x.model}</td><td>$${x.priceUsd}</td>
-      <td><span class="bar"><i style="width:${x.reputation * 100}%;background:${x.reputation >= 0.9 ? "var(--ok)" : x.reputation >= 0.5 ? "#e0b44c" : "var(--bad)"}"></i></span>${(x.reputation * 100).toFixed(0)}%</td>
-      <td><span class="ok">${x.checksPassed}✓</span> <span class="bad">${x.checksFailed}✗</span></td>
-      <td>$${x.stakeUsd.toFixed(2)}${x.slashes ? ` <span class="bad">−${x.slashes} slash</span>` : ""}</td>
-      <td>${x.avgLatencyMs ?? "—"}${x.avgLatencyMs ? " ms" : ""}</td><td>${x.calls}</td>
-      <td class="${x.active ? "ok" : "bad"}">${x.active ? "active" : "inactive"}</td></tr>`).join("");
-  $("checks").innerHTML = `<tr><th>When</th><th>Provider</th><th>Result</th><th>Similarity</th><th>Slashed</th><th>Evidence</th><th>Tx</th></tr>` +
-    (c.checks.slice(0, 12).map((x) => `<tr><td>${ago(x.timestamp)}</td><td>${x.providerId}</td>
-      <td class="${x.passed ? "ok" : "bad"}">${x.passed ? "PASS" : "FAIL"}</td><td>${x.similarity?.toFixed(2) ?? "—"}</td>
-      <td>${x.slashedUsd ? `<span class="bad">$${x.slashedUsd}</span>` : "—"}</td><td><code>${short(x.evidenceHash, 8)}</code></td><td><code>${short(x.chainTx, 8)}</code></td></tr>`).join("") || `<tr><td class="mute">No checks yet</td></tr>`);
-  const batchFor = Object.fromEntries(r.batches.flatMap((b) => b.receiptIds.map((id) => [id, b])));
-  $("receipts").innerHTML = `<tr><th>When</th><th>Receipt</th><th>Provider</th><th>Price</th><th>Signature</th><th>Batch root</th><th>Tx</th></tr>` +
-    (r.receipts.slice(0, 12).map((x) => `<tr><td>${ago(x.timestamp)}</td><td><code>${short(x.id, 12)}</code></td><td>${x.providerId}</td>
-      <td>$${(x.priceMicroUsd / 1e6).toFixed(4)}</td><td><code>${short(x.signature, 8)}</code></td>
-      <td><code>${batchFor[x.id] ? short(batchFor[x.id].root, 8) : "pending"}</code></td><td><code>${batchFor[x.id] ? short(batchFor[x.id].chainTx, 8) : "—"}</code></td></tr>`).join("") || `<tr><td class="mute">No receipts yet</td></tr>`);
-}
-async function sweep() { await fetch("/admin/verify", { method: "POST" }); load(); }
-async function flush() { await fetch("/admin/flush", { method: "POST" }); load(); }
-async function tryCall() {
-  $("out").textContent = "…";
-  const res = await fetch("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ model: "llama-3.3-70b", messages: [{ role: "user", content: $("prompt").value }], rachma: { min_reputation: 0.9 } }) });
-  const j = await res.json();
-  if (res.status === 402) $("out").textContent = "402 Payment Required — paid mode is on. Use the MCP server or agent demo (they pay with USDC).";
-  else if (!res.ok) $("out").textContent = j.error;
-  else $("out").textContent = `${j.rachma.provider.name} · $${j.rachma.provider.priceUsd} · ${j.rachma.latencyMs} ms\n\n${j.choices[0].message.content}\n\nreceipt ${j.rachma.receipt.id}\nsigned by ${j.rachma.receipt.signer}`;
-  load();
-}
-load(); setInterval(load, 3000);
-</script>
-</body>
+    <section class="lp" id="how">
+      <div class="wrap">
+        <h2 class="page-title">How it works</h2>
+        <p class="secondary">Four steps, each one enforced on Solana.</p>
+        <div class="steps">
+          <div class="step"><span class="mono-sm">01</span><b>Stake</b><p class="secondary">Providers lock USDC in a vault controlled by the Rachma program before they can sell a call.</p></div>
+          <div class="step"><span class="mono-sm">02</span><b>Check</b><p class="secondary">A verifier sends the same test prompts to each provider and to a trusted reference. Below 0.60 similarity, 20% of the stake is slashed to the treasury.</p></div>
+          <div class="step"><span class="mono-sm">03</span><b>Pay</b><p class="secondary">Agents pick the cheapest provider above their reputation floor and pay per call in USDC over x402. No accounts, no API keys.</p></div>
+          <div class="step"><span class="mono-sm">04</span><b>Prove</b><p class="secondary">Every answer carries a receipt signed by the provider. Receipts are batched into a Merkle root on Solana, so any call can be proven later.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lp" id="proof">
+      <div class="wrap stack-sm">
+        <h2 class="page-title">Don’t take our word for it.</h2>
+        <p class="secondary">Real devnet transactions from the run in the demo video.</p>
+        <div class="table-wrap">
+          <table class="table" style="margin-top: 16px">
+            <thead><tr><th>Record</th><th>What happened</th><th class="hide-sm">Id</th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Program</td><td><span class="pill ok"><i></i>Deployed</span></td><td class="mono hide-sm">3kHxAhhm…og3R4</td><td><a class="caption" href="https://explorer.solana.com/address/3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
+              <tr><td>Slash</td><td><span class="pill bad"><i></i>$1.00 moved from BudgetLlama’s vault to the treasury</span></td><td class="mono hide-sm">5u9DXmnK…YooG</td><td><a class="caption" href="https://explorer.solana.com/tx/5u9DXmnKY4zBBfmtgEGuEJzE4sDKw4dVpfsW8FarJdTcrvi7rnc7szUoaCUkVHLkkBNvhiCen1Jr9AfKqvDRYooG?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
+              <tr><td>Payment</td><td><span class="pill ok"><i></i>Paid $0.003 to Kora GPU</span></td><td class="mono hide-sm">5EZN1Hng…pqWk</td><td><a class="caption" href="https://explorer.solana.com/tx/5EZN1HngW85DFxkSqs1NpQNAN7YvcoPGYzoodpL6mWp3Vh6ioo3wG52a2sWZ8kppMsFqsY2Hi7biT56kgUivqpWk?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
+              <tr><td>Receipts</td><td><span class="pill ok"><i></i>Merkle root of 6 calls posted</span></td><td class="mono hide-sm">3HCKvQXa…6vtY</td><td><a class="caption" href="https://explorer.solana.com/tx/3HCKvQXawaRX4cU74msw5PSbpXtNdeqNxPQioAzZnegqpSYNQkShCFxJWyWNy2xcRZZAM25qrHxXqYeSGs2h6vtY?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="lp">
+      <div class="wrap two">
+        <div class="card stack-sm" id="agents">
+          <span class="label">For agents</span>
+          <h3 class="section-title">Plug in with MCP or the API.</h3>
+          <pre class="code">claude mcp add rachma -- pnpm --dir /path/to/rachma mcp</pre>
+          <p class="caption">Tools: list_providers, compare, infer, get_receipt, recent_checks. With a funded wallet, every 402 is paid in USDC automatically.</p>
+          <a class="btn" style="align-self: flex-start" href="/app#/connect">Connect an agent</a>
+        </div>
+        <div class="card stack-sm" id="providers">
+          <span class="label">For providers</span>
+          <h3 class="section-title">Get paid per call. Stay honest.</h3>
+          <div class="kv"><span>Stake from $2 on devnet</span></div>
+          <div class="kv"><span>Paid straight to your wallet in USDC</span></div>
+          <div class="kv" style="border: 0"><span>Reputation = passed ÷ (passed + 3 × failed)</span></div>
+          <a class="btn" style="align-self: flex-start" href="https://github.com/thisisbigmike/rachma#on-chain-anchor-devnet" target="_blank" rel="noreferrer">List a model</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="lp">
+      <div class="wrap" style="text-align: center">
+        <span class="label">Honest limits</span>
+        <p class="secondary" style="max-width: 680px; margin: 12px auto 0">Similarity checks are a heuristic. The demo providers are simulated; adapters for OpenRouter, Groq and Ollama are included. Devnet only, for now.</p>
+      </div>
+    </section>
+
+    <section class="lp" style="text-align: center">
+      <div class="wrap stack-sm" style="align-items: center">
+        <h2 class="hero">Inference you can verify.</h2>
+        <div class="row" style="justify-content: center"><a class="btn btn-primary" href="/app#/market">Open the market</a></div>
+      </div>
+    </section>
+
+    <footer class="lp-foot">
+      <div class="wrap spread">
+        <a class="brand" style="padding: 0" href="/"><img src="/static/logo.svg" alt="" />Rachma</a>
+        <div class="row caption">
+          <a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">github.com/thisisbigmike/rachma</a>
+          <span class="addr">program 3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4</span>
+        </div>
+      </div>
+    </footer>
+  </body>
 </html>

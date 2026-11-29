@@ -15,7 +15,7 @@ import {
   type Receipt,
   type RouteQuery,
 } from "@rachma/shared";
-import { GATEWAY_ROOT, config } from "./config.ts";
+import { GATEWAY_ROOT, config, loadMarket } from "./config.ts";
 import type { Registry } from "./registry.ts";
 import type { ReceiptStore } from "./receipts.ts";
 import type { Verifier } from "./verifier.ts";
@@ -106,6 +106,21 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
     return c.json(registry.route({ model: c.req.query("model"), minReputation: n("min_reputation"), maxPriceUsd: n("max_price_usd") }));
   });
 
+  /** What the UI needs to explain the market: rules, test prompts and where things live on-chain. */
+  const market = loadMarket();
+  const cluster = /devnet/.test(config.chain.rpcUrl) ? "devnet" : /testnet/.test(config.chain.rpcUrl) ? "testnet" : "mainnet-beta";
+  app.get("/v1/config", (c) =>
+    c.json({
+      chain: chain.mode,
+      cluster,
+      programId: config.chain.programId || null,
+      x402: { enabled: config.x402.enabled, network: config.x402.network },
+      verify: { threshold: config.verify.threshold, canariesPerCheck: 2, canaries: market.canaries },
+      staking: market.staking,
+      receipts: config.receipts,
+    }),
+  );
+
   // ---------- inference ----------
   const infer = async (c: Context) => {
     let body: Body;
@@ -195,9 +210,23 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
     return c.json({ batches: receipts.listBatches(20) });
   });
 
-  // ---------- dashboard ----------
-  const html = readFileSync(resolve(GATEWAY_ROOT, "public/index.html"), "utf8");
-  app.get("/", (c) => c.html(html));
+  // ---------- web: landing page at /, the app at /app, its assets under /static ----------
+  const page = (name: string) => readFileSync(resolve(GATEWAY_ROOT, "public", name), "utf8");
+  const landing = page("index.html");
+  const shell = page("app.html");
+  app.get("/", (c) => c.html(landing));
+  app.get("/app", (c) => c.html(shell));
+  const types: Record<string, string> = { css: "text/css", js: "text/javascript", svg: "image/svg+xml", png: "image/png" };
+  app.get("/static/:file", (c) => {
+    const file = c.req.param("file");
+    const type = types[file.split(".").pop() ?? ""];
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(file) || !type) return c.notFound();
+    try {
+      return c.body(readFileSync(resolve(GATEWAY_ROOT, "public/static", file)), 200, { "content-type": type });
+    } catch {
+      return c.notFound();
+    }
+  });
 
   return app;
 }
