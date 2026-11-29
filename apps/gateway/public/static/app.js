@@ -1191,9 +1191,9 @@ async function consoleView() {
 // ---------- Connect agent ----------
 async function connect() {
   const base = location.origin;
-  const mcp = `claude mcp add rachma -- pnpm --dir /path/to/rachma mcp`;
+  const mcp = `claude mcp add -s user rachma -e RACHMA_GATEWAY_URL=${base} -- /path/to/rachma/apps/mcp/bin/rachma-mcp`;
   const mcpJson = JSON.stringify(
-    { mcpServers: { rachma: { command: "pnpm", args: ["--dir", "/path/to/rachma", "mcp"], env: { RACHMA_GATEWAY_URL: base, SVM_PRIVATE_KEY: "<base58 key of a wallet with USDC>" } } } },
+    { mcpServers: { rachma: { command: "/path/to/rachma/apps/mcp/bin/rachma-mcp", env: { RACHMA_GATEWAY_URL: base, SVM_PRIVATE_KEY: "<base58 key of a wallet with USDC>" } } } },
     null,
     2,
   );

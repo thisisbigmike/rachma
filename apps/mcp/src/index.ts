@@ -1,7 +1,7 @@
 /**
  * Rachma MCP server (stdio). Lets any MCP agent discover, compare, pay for and verify inference.
  *
- *   claude mcp add rachma -- pnpm --dir /path/to/rachma mcp
+ *   claude mcp add -s user rachma -- /path/to/rachma/apps/mcp/bin/rachma-mcp
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
