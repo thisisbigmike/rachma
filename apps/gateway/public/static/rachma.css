@@ -738,7 +738,7 @@ p {
   background-color: #4a4a4a;
 }
 
-/* number fields: no native spinners; .num adds chevron steppers */
+/* number fields: no native spinners; .num-field adds chevron steppers */
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -748,11 +748,11 @@ input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
-.num {
+.num-field {
   position: relative;
   display: block;
 }
-.num .input {
+.num-field .input {
   padding-right: 40px;
 }
 .num-steps {
@@ -874,6 +874,116 @@ input[type="number"] {
 .dd-chip .dd-menu {
   left: -30px;
   right: auto;
+}
+
+/* browser defaults, restyled */
+::selection {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--white);
+}
+input,
+textarea {
+  caret-color: var(--white);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.input:focus-visible,
+.textarea:focus-visible,
+.composer textarea:focus-visible,
+.chip-select input:focus-visible,
+.dd-btn:focus-visible,
+.dd-opt:focus-visible {
+  outline: none;
+}
+.btn:focus-visible,
+.send:focus-visible,
+.toggle:focus-visible {
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+.textarea {
+  resize: none;
+  overflow-y: hidden;
+}
+
+/* tooltips (replace native title tooltips) */
+[data-tip] {
+  position: relative;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--black);
+  font: 500 12px/16px var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+[data-tip-pos="below"]:hover::after,
+[data-tip-pos="below"]:focus-visible::after {
+  bottom: auto;
+  top: calc(100% + 8px);
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+/* switch (Operator) as a real button */
+button.toggle {
+  border: 0;
+  background: none;
+  padding: 2px 0;
+}
+
+/* backdrops for the drawer and the mobile menu */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgba(0, 0, 0, 0.5);
+}
+.drawer {
+  z-index: 30;
+}
+.side {
+  z-index: 26;
+}
+
+/* gateway unreachable */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 32px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
+  background: var(--card);
+  font-size: 13px;
+  color: var(--text-2);
 }
 
 /* operator-only controls (Run checks, Post batches) */

@@ -51,8 +51,8 @@ function addr(value, kind = "address", a = 6, b = 4) {
   const url = explorer(kind, value);
   const local = String(value).startsWith("mem_");
   return `<span class="addr">${esc(short(value, a, b))}${local ? ` <span class="caption">(local)</span>` : ""}
-    <button class="icon-btn" data-copy="${esc(value)}" title="Copy">${icon("content_copy")}</button>${
-      url ? `<a class="icon-btn" href="${url}" target="_blank" rel="noreferrer" title="View on Solana Explorer">${icon("open_in_new")}</a>` : ""
+    <button class="icon-btn" data-copy="${esc(value)}" aria-label="Copy" data-tip="Copy">${icon("content_copy")}</button>${
+      url ? `<a class="icon-btn" href="${url}" target="_blank" rel="noreferrer" aria-label="View on Solana Explorer" data-tip="View on Explorer">${icon("open_in_new")}</a>` : ""
     }</span>`;
 }
 /** CAIP-2 ids x402 uses for Solana clusters. */
@@ -146,7 +146,7 @@ function enhanceNumbers(root) {
   for (const input of root.querySelectorAll('.field input[type="number"]:not([data-enhanced])')) {
     input.dataset.enhanced = "1";
     const wrap = document.createElement("span");
-    wrap.className = "num";
+    wrap.className = "num-field";
     input.before(wrap);
     const steps = document.createElement("span");
     steps.className = "num-steps";
@@ -189,7 +189,50 @@ try {
   setOperator(localStorage.getItem("rachma.operator") === "1");
 } catch {}
 
-$("#menu").addEventListener("click", () => $("#side").classList.toggle("open"));
+/** Mobile menu: slides over the page with a backdrop; the backdrop or Esc closes it. */
+function setMenu(open) {
+  $("#side").classList.toggle("open", open);
+  $("#menu-scrim")?.remove();
+  if (!open) return;
+  const scrim = document.createElement("div");
+  scrim.className = "scrim";
+  scrim.id = "menu-scrim";
+  scrim.addEventListener("click", () => setMenu(false));
+  document.body.appendChild(scrim);
+}
+$("#menu").addEventListener("click", () => setMenu(!$("#side").classList.contains("open")));
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if ($("#side").classList.contains("open")) setMenu(false);
+  else if (/^#\/receipts\/./.test(location.hash)) location.hash = "#/receipts";
+});
+
+/** Text boxes grow with their content up to a cap, then scroll. */
+function autoGrow(el, max) {
+  const fit = () => {
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight + 2, max)}px`;
+    el.style.overflowY = el.scrollHeight + 2 > max ? "auto" : "hidden";
+  };
+  el.addEventListener("input", fit);
+  fit();
+  return fit;
+}
+
+/** Shown when the gateway stops answering; cleared on the next good poll. */
+function banner(err) {
+  $("#banner").innerHTML = err
+    ? `<div class="banner" role="status">${pill("bad", "Offline")}Can't reach the gateway at ${esc(location.origin)}. Retrying every 4 s.</div>`
+    : "";
+}
+async function poll() {
+  try {
+    await app.update?.();
+    banner(null);
+  } catch (e) {
+    banner(e);
+  }
+}
 
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
@@ -218,19 +261,24 @@ async function render() {
   clearInterval(app.timer);
   app.update = null;
   const r = parseHash();
-  $("#side").classList.remove("open");
+  setMenu(false);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.route === (r.name === "providers" ? "market" : r.name));
   $("#crumb").textContent = titles[r.name];
   document.title = `Rachma — ${titles[r.name].toLowerCase()}`;
   try {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
-  await routes[r.name](r);
+  try {
+    await routes[r.name](r);
+    banner(null);
+  } catch (e) {
+    banner(e);
+  }
   enhanceSelects(view);
   enhanceNumbers(view);
   if (app.update) {
-    await app.update();
-    app.timer = setInterval(() => document.visibilityState === "visible" && app.update?.(), 4000);
+    await poll();
+    app.timer = setInterval(() => document.visibilityState === "visible" && poll(), 4000);
   }
 }
 window.addEventListener("hashchange", render);
@@ -389,6 +437,7 @@ async function receipts(r) {
     </section>
   </div><div id="rc-drawer"></div>`;
 
+  const fitReceipt = autoGrow($("#rc-input"), 420);
   $("#rc-flush").addEventListener("click", async () => {
     toast("Posting batches…");
     await api.post("/admin/flush");
@@ -399,6 +448,7 @@ async function receipts(r) {
     if (!list.length) return toast("No receipts yet");
     const d = await api.get(`/v1/receipts/${list[0].id}`);
     $("#rc-input").value = JSON.stringify({ receipt: d.receipt, proof: d.inclusion?.proof, root: d.inclusion?.root }, null, 2);
+    fitReceipt();
   });
   $("#rc-check").addEventListener("click", async () => {
     let body;
@@ -451,13 +501,13 @@ async function receiptDrawer(id) {
   const d = await api.get(`/v1/receipts/${encodeURIComponent(id)}`).catch(() => null);
   const el = $("#rc-drawer");
   if (!d) {
-    el.innerHTML = `<aside class="drawer"><div class="spread"><h2 class="section-title">Receipt</h2><a class="icon-btn" href="#/receipts">${icon("close")}</a></div><div class="empty">Receipt not found.</div></aside>`;
+    el.innerHTML = `<a class="scrim" href="#/receipts" aria-label="Close"></a><aside class="drawer"><div class="spread"><h2 class="section-title">Receipt</h2><a class="icon-btn" href="#/receipts" aria-label="Close" data-tip="Close" data-tip-pos="below">${icon("close")}</a></div><div class="empty">Receipt not found.</div></aside>`;
     return;
   }
   const x = d.receipt;
   const inc = d.inclusion;
-  el.innerHTML = `<aside class="drawer">
-    <div class="spread"><div class="row"><h2 class="section-title">Receipt</h2>${d.signatureValid ? pill("ok", "Signature valid") : pill("bad", "Signature invalid")}</div><a class="icon-btn" href="#/receipts" title="Close">${icon("close")}</a></div>
+  el.innerHTML = `<a class="scrim" href="#/receipts" aria-label="Close"></a><aside class="drawer">
+    <div class="spread"><div class="row"><h2 class="section-title">Receipt</h2>${d.signatureValid ? pill("ok", "Signature valid") : pill("bad", "Signature invalid")}</div><a class="icon-btn" href="#/receipts" aria-label="Close" data-tip="Close" data-tip-pos="below">${icon("close")}</a></div>
     <p class="mono" style="margin:6px 0 12px">${esc(x.id)}</p>
     <div class="kv"><span class="caption">Signer (${esc(providerName(x.providerId))})</span>${addr(x.signer, "address", 10, 8)}</div>
     <div class="kv"><span class="caption">Model · tokens</span><span>${esc(x.model)} · ${x.promptTokens} in / ${x.completionTokens} out</span></div>
@@ -578,7 +628,7 @@ async function playground(r) {
             <label class="chip-select">min reputation <input id="pg-min" type="number" min="0" max="100" value="${esc(min)}" />%</label>
             <label class="chip-select">max <input id="pg-max" type="number" min="0" step="0.001" value="${esc(max)}" />$</label>
           </div>
-          <button class="send" id="pg-send" title="Send">${icon("arrow_upward")}</button>
+          <button class="send" id="pg-send" aria-label="Send" data-tip="Send">${icon("arrow_upward")}</button>
         </div>
       </div>
       <p class="caption" style="text-align:center;margin-top:10px">Every answer carries a receipt signed by the provider; you can check it on the Receipts page.</p>
@@ -597,11 +647,13 @@ async function playground(r) {
       ? `<span>Next call goes to <b>${esc(route.pick.name)}</b> · ${price(route.pick.priceUsd)}${app.config.x402.enabled ? " in USDC" : " (free local mode)"}</span>${route.excluded.length ? `<span>Not picked: ${route.excluded.map((e) => esc(providerName(e.id))).join(", ")}</span>` : ""}`
       : `<span class="row">${pill("pending", "No provider meets these limits")}<span>${(route?.excluded ?? []).map((e) => `${esc(providerName(e.id))}: ${esc(e.reason)}`).join(" · ")}</span></span>`;
   };
+  const fitPrompt = autoGrow($("#pg-input"), 220);
   for (const id of ["#pg-model", "#pg-min", "#pg-max"]) $(id).addEventListener("input", note);
   const send = async () => {
     const text = $("#pg-input").value.trim();
     if (!text) return;
     $("#pg-input").value = "";
+    fitPrompt();
     $("#pg-send").disabled = true;
     chat.push({ role: "user", text });
     chat.push({ role: "bot", pending: true });
