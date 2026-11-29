@@ -169,7 +169,10 @@
           <a href="#how">How it works</a><a href="#proof">Proof</a><a href="#agents">For agents</a><a href="#providers">For providers</a>
           <a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
-        <a class="btn" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer"><span class="material-symbols-outlined" aria-hidden="true">play_circle</span>Watch the demo</a>
+        <div class="row">
+          <a class="btn hide-sm" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer"><span class="material-symbols-outlined" aria-hidden="true">play_circle</span>Watch the demo</a>
+          <a class="btn" id="lp-account" href="/app#/account?signin=1"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>Sign in</a>
+        </div>
       </div>
     </header>
 
@@ -183,15 +186,17 @@
           <a class="btn" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer">Watch the demo (84 s)</a>
         </div>
 
+        <p class="caption" id="lp-live" style="margin-top: 20px; min-height: 18px"></p>
+
         <div class="frame">
-          <div class="frame-bar"><span class="caption">Playground · llama-3.3-70b · min reputation 90%</span><span class="pill ok"><i></i>Receipts signed</span></div>
+          <div class="frame-bar"><span class="caption" id="lp-frame-title">From the devnet demo run · llama-3.3-70b · min reputation 90%</span><span class="pill ok"><i></i>Receipts signed</span></div>
           <div class="frame-body">
-            <span class="caption">BudgetLlama not picked — reputation 0% after a failed check</span>
+            <span class="caption" id="lp-frame-note">BudgetLlama not picked — reputation 0% after a failed check</span>
             <div class="msg-user">Translate ‘payment received’ into Yoruba.</div>
             <div class="msg-meta">
-              <div><span class="material-symbols-outlined" aria-hidden="true">alt_route</span>Routed to <b>Kora GPU</b> · $0.003 · reputation 100%</div>
-              <div><span class="material-symbols-outlined" aria-hidden="true">payments</span>Paid $0.003 USDC to Kora GPU · <span class="mono">5EZN1Hng…pqWk</span></div>
-              <div><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Receipt <span class="mono">rcpt_d20f084…a745</span><span class="pill ok"><i></i>Signature valid</span></div>
+              <div id="lp-frame-route"><span class="material-symbols-outlined" aria-hidden="true">alt_route</span>Routed to <b>Kora GPU</b> · $0.003 · reputation 100%</div>
+              <div id="lp-frame-pay"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Paid $0.003 USDC to Kora GPU · <span class="mono">5EZN1Hng…pqWk</span></div>
+              <div id="lp-frame-receipt"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Receipt <span class="mono">rcpt_d20f084…a745</span><span class="pill ok"><i></i>Signature valid</span></div>
             </div>
           </div>
         </div>
@@ -220,10 +225,11 @@
     <section class="lp" id="proof">
       <div class="wrap stack-sm">
         <h2 class="page-title">Don’t take our word for it.</h2>
-        <p class="secondary">Real devnet transactions from the run in the demo video.</p>
+        <p class="secondary" id="lp-proof-note">Real devnet transactions from the run in the demo video.</p>
         <div class="table-wrap">
           <table class="table" style="margin-top: 16px">
             <thead><tr><th>Record</th><th>What happened</th><th class="hide-sm">Id</th><th></th></tr></thead>
+            <tbody id="lp-proof-live"></tbody>
             <tbody>
               <tr><td>Program</td><td><span class="pill ok"><i></i>Deployed</span></td><td class="mono hide-sm">3kHxAhhm…og3R4</td><td><a class="caption" href="https://explorer.solana.com/address/3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
               <tr><td>Slash</td><td><span class="pill bad"><i></i>$1.00 moved from BudgetLlama’s vault to the treasury</span></td><td class="mono hide-sm">5u9DXmnK…YooG</td><td><a class="caption" href="https://explorer.solana.com/tx/5u9DXmnKY4zBBfmtgEGuEJzE4sDKw4dVpfsW8FarJdTcrvi7rnc7szUoaCUkVHLkkBNvhiCen1Jr9AfKqvDRYooG?cluster=devnet" target="_blank" rel="noreferrer">View on Explorer →</a></td></tr>
@@ -278,5 +284,44 @@
         </div>
       </div>
     </footer>
+    <script>
+      // Live numbers from this gateway. The page reads fine without them.
+      (async () => {
+        const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+        const short = (s, a = 8, b = 4) => (s && s.length > a + b + 1 ? `${s.slice(0, a)}…${s.slice(-b)}` : s ?? "");
+        const icon = (n) => `<span class="material-symbols-outlined" aria-hidden="true">${n}</span>`;
+        const get = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const [stats, cfg, me] = await Promise.all([get("/v1/stats"), get("/v1/config"), get("/v1/me")]);
+        if (me?.wallet) {
+          const a = document.getElementById("lp-account");
+          a.href = "/app#/account";
+          a.innerHTML = `<span class="avatar" style="width:22px;height:22px;font-size:11px">${esc((me.user?.name ?? me.wallet)[0].toUpperCase())}</span>${esc(me.user?.name ?? "My account")}`;
+        }
+        if (!stats || !cfg) return;
+        const cluster = cfg.cluster === "mainnet-beta" ? "" : `?cluster=${cfg.cluster}`;
+        const onchain = (tx) => tx && !String(tx).startsWith("mem_");
+        const tx = (sig) => `<a class="caption" href="https://explorer.solana.com/tx/${sig}${cluster}" target="_blank" rel="noreferrer">View on Explorer →</a>`;
+        document.getElementById("lp-live").innerHTML =
+          `<span class="pill ok"><i></i>Live now</span>&nbsp; ${stats.active} of ${stats.providers} providers active · $${stats.stakedUsd.toFixed(2)} staked · ${stats.checks} checks · ${stats.slashes} ${stats.slashes === 1 ? "slash" : "slashes"} · ${stats.calls} paid calls · ${stats.users} ${stats.users === 1 ? "account" : "accounts"}`;
+        if (stats.lastCall) {
+          const c = stats.lastCall;
+          document.getElementById("lp-frame-title").textContent = `Latest call on this gateway · ${new Date(c.at).toLocaleString()}`;
+          document.getElementById("lp-frame-note").textContent = "Routed to the cheapest provider above the reputation floor";
+          document.getElementById("lp-frame-route").innerHTML = `${icon("alt_route")}Routed to <b>${esc(c.provider)}</b> · $${(c.priceMicroUsd / 1e6).toFixed(3)}${c.reputation == null ? "" : ` · reputation ${Math.round(c.reputation * 100)}%`}`;
+          document.getElementById("lp-frame-pay").innerHTML = `${icon("payments")}${cfg.x402.enabled ? `Paid $${(c.priceMicroUsd / 1e6).toFixed(3)} in USDC over x402` : "Free local mode — no payment taken"}`;
+          document.getElementById("lp-frame-receipt").innerHTML = `${icon("receipt_long")}Receipt <a class="mono" href="/app#/receipts/${esc(c.receiptId)}">${esc(short(c.receiptId, 12, 4))}</a><span class="pill ok"><i></i>Signed by the provider</span>`;
+          document.querySelector(".frame .msg-user").textContent = "Latest prompt is private — open the receipt to verify it.";
+        }
+        const rows = [];
+        if (stats.lastSlash && onchain(stats.lastSlash.chainTx))
+          rows.push(`<tr><td>Slash</td><td><span class="pill bad"><i></i>$${stats.lastSlash.slashedUsd.toFixed(2)} slashed from ${esc(stats.lastSlash.providerId)}</span></td><td class="mono hide-sm">${esc(short(stats.lastSlash.chainTx))}</td><td>${tx(stats.lastSlash.chainTx)}</td></tr>`);
+        if (stats.lastBatch && onchain(stats.lastBatch.chainTx))
+          rows.push(`<tr><td>Receipts</td><td><span class="pill ok"><i></i>Merkle root of ${stats.lastBatch.calls} calls posted</span></td><td class="mono hide-sm">${esc(short(stats.lastBatch.chainTx))}</td><td>${tx(stats.lastBatch.chainTx)}</td></tr>`);
+        if (rows.length) {
+          document.getElementById("lp-proof-live").innerHTML = `<tr><td colspan="4" class="label" style="padding-top:18px">Latest on this gateway</td></tr>${rows.join("")}<tr><td colspan="4" class="label" style="padding-top:18px">From the demo run</td></tr>`;
+          document.getElementById("lp-proof-note").textContent = "Live records from this gateway, plus the devnet transactions from the demo video.";
+        }
+      })();
+    </script>
   </body>
 </html>

@@ -42,6 +42,8 @@ export const fromGateway = (p: string): string => resolve(GATEWAY_ROOT, p);
 
 export const config = {
   port: num("PORT", 8402),
+  /** Accounts database (SQLite). ":memory:" for throwaway runs. */
+  dbPath: env("RACHMA_DB_PATH") === ":memory:" ? ":memory:" : fromGateway(env("RACHMA_DB_PATH", "data/rachma.db")),
   publicUrl: env("PUBLIC_URL", `http://localhost:${num("PORT", 8402)}`),
   x402: {
     enabled: bool("X402_ENABLED", false),

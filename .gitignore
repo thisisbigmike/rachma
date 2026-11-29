@@ -8,3 +8,7 @@ test-ledger
 dist
 *.log
 .DS_Store
+
+# accounts database and the built browser bundle
+apps/gateway/data/
+apps/gateway/public/static/pay.js

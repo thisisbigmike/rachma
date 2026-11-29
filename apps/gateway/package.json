@@ -4,22 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
-    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "dev": "pnpm build:web && tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "start": "pnpm build:web && tsx --env-file-if-exists=../../.env src/index.ts",
     "keys": "tsx --env-file-if-exists=../../.env scripts/keys.ts",
     "register": "tsx --env-file-if-exists=../../.env scripts/register.ts",
     "devnet": "tsx --env-file-if-exists=../../.env scripts/devnet.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build:web": "esbuild web/pay.ts --bundle --format=iife --global-name=RachmaPay --platform=browser --target=es2022 --minify --define:process.env.NODE_ENV='\"production\"' --define:global=globalThis --outfile=public/static/pay.js --log-level=warning"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@hono/node-server": "^1.13.0",
     "@rachma/shared": "workspace:*",
+    "@solana/kit": "8.6.0",
     "@solana/spl-token": "^0.4.9",
     "@solana/web3.js": "^1.98.0",
     "@x402/core": "^2.32.0",
+    "@x402/fetch": "2.32.0",
     "@x402/hono": "^2.32.0",
     "@x402/svm": "^2.32.0",
     "hono": "^4.13.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

@@ -29,6 +29,9 @@ importers:
       '@rachma/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@solana/kit':
+        specifier: 8.6.0
+        version: 8.6.0(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0)
       '@solana/spl-token':
         specifier: ^0.4.9
         version: 0.4.15(@solana/web3.js@1.99.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0))(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@6.1.0)
@@ -37,6 +40,9 @@ importers:
         version: 1.99.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)
       '@x402/core':
         specifier: ^2.32.0
+        version: 2.32.0
+      '@x402/fetch':
+        specifier: 2.32.0
         version: 2.32.0
       '@x402/hono':
         specifier: ^2.32.0
@@ -47,6 +53,10 @@ importers:
       hono:
         specifier: ^4.13.0
         version: 4.13.23
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   apps/mcp:
     dependencies:

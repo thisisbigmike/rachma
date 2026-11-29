@@ -20,6 +20,8 @@ import type { Registry } from "./registry.ts";
 import type { ReceiptStore } from "./receipts.ts";
 import type { Verifier } from "./verifier.ts";
 import type { ChainClient } from "./chain.ts";
+import { openDb } from "./db.ts";
+import { createAccounts } from "./accounts.ts";
 
 /** Rachma extension fields an agent can put in an OpenAI-style request body. */
 interface RachmaOptions {
@@ -53,6 +55,14 @@ export function resolveProvider(registry: Registry, path: string, body: Body | u
 export async function createApp({ registry, receipts, verifier, chain }: Deps) {
   const app = new Hono();
   app.use("*", cors({ origin: "*", exposeHeaders: ["PAYMENT-REQUIRED", "PAYMENT-RESPONSE", "X-Rachma-Receipt-Id", "X-Rachma-Provider"] }));
+
+  // ---------- accounts (Sign-In With Solana) ----------
+  const cluster = /devnet/.test(config.chain.rpcUrl) ? "devnet" : /testnet/.test(config.chain.rpcUrl) ? "testnet" : "mainnet-beta";
+  const accounts = createAccounts(openDb(), registry, cluster);
+  // Mounted before the paywall so it sees the settled payment on the way out.
+  app.use("/v1/chat/completions", accounts.recordCalls);
+  app.use("/v1/providers/:id/chat/completions", accounts.recordCalls);
+  accounts.routes(app);
 
   // ---------- x402 paywall (USDC on Solana) ----------
   if (config.x402.enabled) {
@@ -108,7 +118,6 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
 
   /** What the UI needs to explain the market: rules, test prompts and where things live on-chain. */
   const market = loadMarket();
-  const cluster = /devnet/.test(config.chain.rpcUrl) ? "devnet" : /testnet/.test(config.chain.rpcUrl) ? "testnet" : "mainnet-beta";
   app.get("/v1/config", (c) =>
     c.json({
       chain: chain.mode,
@@ -120,6 +129,37 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
       receipts: config.receipts,
     }),
   );
+
+  /** Live numbers for the landing page. */
+  app.get("/v1/stats", (c) => {
+    const providers = registry.list();
+    const checks = verifier.results;
+    const batches = receipts.listBatches(50);
+    const lastSlash = [...checks].reverse().find((r) => r.slashedUsd > 0) ?? null;
+    const lastBatch = batches.find((b) => b.chainTx) ?? null;
+    const recent = receipts.list(undefined, 1)[0] ?? null;
+    return c.json({
+      providers: providers.length,
+      active: providers.filter((p) => p.active).length,
+      stakedUsd: providers.reduce((s, p) => s + p.stakeUsd, 0),
+      slashes: providers.reduce((s, p) => s + p.slashes, 0),
+      checks: checks.length,
+      calls: providers.reduce((s, p) => s + p.calls, 0),
+      receipts: receipts.list(undefined, 100000).length,
+      batches: batches.length,
+      users: accounts.users(),
+      lastSlash: lastSlash && { providerId: lastSlash.providerId, slashedUsd: lastSlash.slashedUsd, chainTx: lastSlash.chainTx, at: lastSlash.timestamp },
+      lastBatch: lastBatch && { providerId: lastBatch.providerId, calls: lastBatch.receiptIds.length, root: lastBatch.root, chainTx: lastBatch.chainTx, at: lastBatch.postedAt },
+      lastCall: recent && {
+        receiptId: recent.id,
+        providerId: recent.providerId,
+        provider: registry.get(recent.providerId)?.cfg.name ?? recent.providerId,
+        priceMicroUsd: recent.priceMicroUsd,
+        reputation: registry.get(recent.providerId)?.listing().reputation ?? null,
+        at: recent.timestamp,
+      },
+    });
+  });
 
   // ---------- inference ----------
   const infer = async (c: Context) => {

@@ -38,6 +38,7 @@ All of Rachma was built during the hackathon, starting on 2026-11-28. None of it
 | 2026-11-28 | Program deployed to devnet, config initialized, three providers registered with USDC stake, full demo run with on-chain checks and real payments | [`49d9368`](https://github.com/thisisbigmike/rachma/commit/49d9368) |
 | 2026-11-29 | Demo video, logo, banner and devnet evidence links | [`6256e02`](https://github.com/thisisbigmike/rachma/commit/6256e02) |
 | 2026-11-29 | New web app from the Stitch design: landing page, Market, Verification, Receipts (with Merkle proof view), Provider, Playground, Connect agent | [`29717d4`](https://github.com/thisisbigmike/rachma/commit/29717d4) |
+| 2026-11-29 | Wallet sign-in and sign-up, paying from the browser over x402, My account, Provider console, saved Playground history, live landing page | this commit |
 
 The devnet transactions linked above carry their own on-chain timestamps.
 
@@ -155,6 +156,21 @@ CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo update -p blake3 --prec
 
 PDAs: `["config"]`, `["provider", authority]`, `["vault", provider]`. Reputation is `passed / (passed + 3·failed)` in basis points, starting at 50%. The same formula is in `packages/shared/src/scoring.ts`.
 
+## Web app and accounts
+
+`pnpm dev` serves the landing page at `/` and the app at `/app`, with these pages: Market, Verification, Receipts, Playground, Connect agent, My account and Provider console. Every number comes from the gateway API; nothing on the pages is hard-coded.
+
+**Sign in with a Solana wallet** (Phantom, Solflare or Backpack). The gateway sends a one-time message (Sign-In With Solana format, valid 5 minutes, single use). The wallet signs it, and the gateway checks the ed25519 signature and sets an HttpOnly session cookie for 7 days. There are no passwords. The first sign-in asks for a display name and a role. That is sign-up.
+
+Signed in, you can:
+
+- **Pay from the browser.** In paid mode, Playground calls are paid in devnet USDC from your wallet over x402. The facilitator pays the network fee. Payments use v0 transactions, which wallets can sign. The payment code is `apps/gateway/web/pay.ts`, which `pnpm --filter @rachma/gateway build:web` bundles into `public/static/pay.js`. `dev` and `start` run that build first.
+- **See your account.** Your calls, the receipt for each and the x402 payment transaction behind it, and your total spend.
+- **Use the provider console.** If your wallet is a provider's signer or `payTo`, you see its stake, reputation, checks and earnings. Otherwise you can request a listing; operators see all requests.
+- **Keep your Playground history.** It is stored per account on the server, not just in the browser tab.
+
+Accounts live in a local SQLite file, `apps/gateway/data/rachma.db`, using Node's built-in `node:sqlite`. Set `RACHMA_DB_PATH` to move it, or to `:memory:` for throwaway runs. The API is documented at the top of `apps/gateway/src/accounts.ts`.
+
 ## Real providers
 
 Set `enabled: true` in `apps/gateway/providers.json` for `openrouter-llama`, `groq-llama` or `local-ollama`, add the API key to `.env`, and point `references` at a trusted endpoint for each model. Real models aren't perfectly deterministic at temperature 0, even across honest hosts, so tune `VERIFY_SIMILARITY_THRESHOLD` on real traffic before slashing anyone.
@@ -169,7 +185,7 @@ Set `enabled: true` in `apps/gateway/providers.json` for `openrouter-llama`, `gr
 
 ## Roadmap
 
-1. Wallet connect in the web app, so a browser can pay the 402 itself (today agents pay through MCP or `RachmaClient`)
+1. Self-serve provider onboarding: approve a listing request and run `register_provider` (stake) from the provider's own wallet in the browser
 2. x402 `upto` / batch-settlement schemes, so payment is per token rather than per call
 3. Provider self-registration and permissionless listing, with on-chain stake as the gate
 4. Dispute flow: agents submit a bad receipt as evidence, and a challenge triggers a check

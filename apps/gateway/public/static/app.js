@@ -12,16 +12,18 @@ const api = {
     return r.json();
   },
   async post(path, body) {
-    const r = await fetch(path, {
-      method: "POST",
+    return api.request("POST", path, body);
+  },
+  async request(method, path, body) {
+    return fetch(path, {
+      method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return r;
   },
 };
 
-const app = { config: null, health: null, providers: [], update: null, timer: null };
+const app = { config: null, health: null, providers: [], update: null, timer: null, me: null };
 
 // ---------- formatting ----------
 const esc = (s) =>
@@ -170,9 +172,9 @@ async function loadShell() {
   }
   const c = app.config;
   $("#cluster-pill").outerHTML = pill("ok", c.cluster === "mainnet-beta" ? "Mainnet" : c.cluster[0].toUpperCase() + c.cluster.slice(1));
-  $("#chain-pill").outerHTML =
-    c.chain === "anchor" ? pill("ok", "Checks on-chain") : pill("pending", "Local chain log");
-  $("#pay-pill").outerHTML = c.x402.enabled ? pill("ok", "Pays in USDC (x402)") : pill("pending", "Free local mode");
+  const wide = (html) => html.replace('class="pill ', 'class="pill hide-sm ');
+  $("#chain-pill").outerHTML = wide(c.chain === "anchor" ? pill("ok", "Checks on-chain") : pill("pending", "Local chain log"));
+  $("#pay-pill").outerHTML = wide(c.x402.enabled ? pill("ok", "Pays in USDC (x402)") : pill("pending", "Free local mode"));
 }
 
 const operator = $("#operator");
@@ -203,7 +205,9 @@ function setMenu(open) {
 $("#menu").addEventListener("click", () => setMenu(!$("#side").classList.contains("open")));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
-  if ($("#side").classList.contains("open")) setMenu(false);
+  if ($("#modal").innerHTML) $("#modal").innerHTML = "";
+  else if ($("#acct-menu") && !$("#acct-menu").hidden) $("#acct-menu").hidden = true;
+  else if ($("#side").classList.contains("open")) setMenu(false);
   else if (/^#\/receipts\/./.test(location.hash)) location.hash = "#/receipts";
 });
 
@@ -248,8 +252,8 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- router ----------
-const routes = { market, verification, receipts, playground, connect, providers: providerView };
-const titles = { market: "Market", verification: "Verification", receipts: "Receipts", playground: "Playground", connect: "Connect agent", providers: "Provider" };
+const routes = { market, verification, receipts, playground, connect, providers: providerView, account, console: consoleView };
+const titles = { market: "Market", verification: "Verification", receipts: "Receipts", playground: "Playground", connect: "Connect agent", providers: "Provider", account: "My account", console: "Provider console" };
 
 function parseHash() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
@@ -279,6 +283,10 @@ async function render() {
   if (app.update) {
     await poll();
     app.timer = setInterval(() => document.visibilityState === "visible" && poll(), 4000);
+  }
+  if (r.query.get("signin") === "1") {
+    history.replaceState(null, "", location.hash.replace(/[?&]signin=1/, ""));
+    if (!app.me?.user) openSignIn();
   }
 }
 window.addEventListener("hashchange", render);
@@ -598,25 +606,48 @@ async function providerView(r) {
 }
 
 // ---------- Playground ----------
-const chat = (() => {
+// History lives on the server for a signed-in wallet, else in this browser tab.
+const chat = { items: [], loadedFor: undefined };
+function localChat() {
   try {
     return JSON.parse(sessionStorage.getItem("rachma.chat") || "[]");
   } catch {
     return [];
   }
-})();
-const saveChat = () => {
+}
+async function loadChat() {
+  const who = app.me?.wallet ?? null;
+  if (chat.loadedFor === who) return;
+  chat.items = who ? ((await api.get("/v1/me/chats").catch(() => null))?.items ?? []) : localChat();
+  chat.loadedFor = who;
+}
+async function saveChat(added) {
+  if (app.me) {
+    await api.post("/v1/me/chats", { items: added }).catch(() => {});
+    return;
+  }
   try {
-    sessionStorage.setItem("rachma.chat", JSON.stringify(chat.slice(-30)));
+    sessionStorage.setItem("rachma.chat", JSON.stringify(chat.items.slice(-30)));
   } catch {}
-};
+}
+async function clearChat() {
+  if (app.me) await api.request("DELETE", "/v1/me/chats").catch(() => {});
+  else
+    try {
+      sessionStorage.removeItem("rachma.chat");
+    } catch {}
+  chat.items = [];
+}
 
 async function playground(r) {
+  await loadChat();
   const models = [...new Set(app.providers.map((p) => p.model))];
   const model = r.query.get("model") || models[0] || "";
   const min = r.query.get("min") ?? "90";
   const max = r.query.get("max") ?? "0.01";
+  const paid = app.config.x402.enabled;
   view.innerHTML = `<div class="chat">
+    <div class="spread caption" id="pg-head" style="padding-bottom:12px"></div>
     <div class="thread" id="pg-thread"></div>
     <div class="composer-wrap">
       <div class="spread caption" style="padding:0 6px 8px" id="pg-note"></div>
@@ -631,32 +662,50 @@ async function playground(r) {
           <button class="send" id="pg-send" aria-label="Send" data-tip="Send">${icon("arrow_upward")}</button>
         </div>
       </div>
-      <p class="caption" style="text-align:center;margin-top:10px">Every answer carries a receipt signed by the provider; you can check it on the Receipts page.</p>
+      <p class="caption" style="text-align:center;margin-top:10px">${
+        paid
+          ? app.me
+            ? "Each call is paid in devnet USDC from your wallet; the network fee is paid by the x402 facilitator."
+            : "This gateway charges per call in USDC. Sign in with your wallet to pay from the browser."
+          : "Free local mode: no payment is taken. Every answer still carries a signed receipt."
+      }</p>
     </div>
   </div>`;
   const paint = () => {
-    $("#pg-thread").innerHTML = chat.length
-      ? chat.map(chatItem).join("")
+    $("#pg-head").innerHTML = chat.items.length
+      ? `<span>${app.me ? `History saved to your account · ${chat.items.filter((m) => m.role === "user").length} ${chat.items.filter((m) => m.role === "user").length === 1 ? "prompt" : "prompts"}` : "History kept in this tab · sign in to save it"}</span><button class="btn btn-quiet" id="pg-clear">${icon("delete")}Clear history</button>`
+      : "";
+    $("#pg-clear")?.addEventListener("click", async () => {
+      await clearChat();
+      paint();
+    });
+    $("#pg-thread").innerHTML = chat.items.length
+      ? chat.items.map(chatItem).join("")
       : `<div style="margin:auto;text-align:center" class="stack-sm"><h1 class="page-title">Ask anything</h1><p class="secondary">Rachma routes your prompt to the cheapest provider above your reputation floor.<br />The answer comes back with a signed receipt.</p></div>`;
     window.scrollTo(0, document.body.scrollHeight);
   };
   const note = async () => {
     const q = new URLSearchParams({ model: $("#pg-model").value, min_reputation: String(Number($("#pg-min").value || 0) / 100), max_price_usd: $("#pg-max").value || "0" });
     const route = await api.get(`/v1/route?${q}`).catch(() => null);
+    if (!$("#pg-note")) return;
     $("#pg-note").innerHTML = route?.pick
-      ? `<span>Next call goes to <b>${esc(route.pick.name)}</b> · ${price(route.pick.priceUsd)}${app.config.x402.enabled ? " in USDC" : " (free local mode)"}</span>${route.excluded.length ? `<span>Not picked: ${route.excluded.map((e) => esc(providerName(e.id))).join(", ")}</span>` : ""}`
+      ? `<span>Next call goes to <b>${esc(route.pick.name)}</b> · ${price(route.pick.priceUsd)}${paid ? " in USDC" : " (free local mode)"}</span>${route.excluded.length ? `<span>Not picked: ${route.excluded.map((e) => esc(providerName(e.id))).join(", ")}</span>` : ""}`
       : `<span class="row">${pill("pending", "No provider meets these limits")}<span>${(route?.excluded ?? []).map((e) => `${esc(providerName(e.id))}: ${esc(e.reason)}`).join(" · ")}</span></span>`;
   };
   const fitPrompt = autoGrow($("#pg-input"), 220);
   for (const id of ["#pg-model", "#pg-min", "#pg-max"]) $(id).addEventListener("input", note);
+  const pending = (text) => {
+    chat.items[chat.items.length - 1] = { role: "bot", pending: true, text };
+    paint();
+  };
   const send = async () => {
     const text = $("#pg-input").value.trim();
     if (!text) return;
     $("#pg-input").value = "";
     fitPrompt();
     $("#pg-send").disabled = true;
-    chat.push({ role: "user", text });
-    chat.push({ role: "bot", pending: true });
+    const user = { role: "user", text };
+    chat.items.push(user, { role: "bot", pending: true, text: "Routing and calling the provider…" });
     paint();
     const body = {
       model: $("#pg-model").value,
@@ -665,28 +714,49 @@ async function playground(r) {
     };
     let item;
     try {
-      const res = await api.post("/v1/chat/completions", body);
-      if (res.status === 402) {
-        let req = null;
-        try {
-          req = JSON.parse(atob(res.headers.get("PAYMENT-REQUIRED") || ""));
-        } catch {}
-        const a = req?.accepts?.[0];
-        const who = app.providers.find((p) => p.payTo === a?.payTo);
-        item = { role: "bot", kind: "pay", amount: a ? Number(a.amount) / 1e6 : null, payTo: a?.payTo, provider: who?.name, network: a?.network };
+      let res;
+      let paymentTx = null;
+      if (paid && app.me) {
+        const w = await walletForPayment();
+        pending(`Approve the payment in ${w.name}…`);
+        const pay = await loadPay();
+        res = await pay.payingFetch(w.provider)("/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        paymentTx = pay.paymentTx(res);
       } else {
+        res = await api.post("/v1/chat/completions", body);
+      }
+      if (res.status === 402) item = paymentRequired(res);
+      else {
         const d = await res.json();
         if (!res.ok) item = { role: "bot", kind: "error", text: d.error ?? `HTTP ${res.status}` };
         else {
           const v = await api.get(`/v1/receipts/${d.rachma.receipt.id}`).catch(() => null);
-          item = { role: "bot", kind: "answer", text: d.choices[0].message.content, provider: d.rachma.provider, receipt: d.rachma.receipt.id, valid: v?.signatureValid ?? null, latency: d.rachma.latencyMs };
+          item = {
+            role: "bot",
+            kind: "answer",
+            text: d.choices[0].message.content,
+            provider: d.rachma.provider,
+            receipt: d.rachma.receipt.id,
+            valid: v?.signatureValid ?? null,
+            latency: d.rachma.latencyMs,
+            paid: paid ? { usd: d.rachma.provider.priceUsd, tx: paymentTx } : null,
+          };
         }
       }
     } catch (e) {
-      item = { role: "bot", kind: "error", text: e.message };
+      const m = String(e?.message ?? e);
+      item = {
+        role: "bot",
+        kind: "error",
+        text: /reject|denied|cancel/i.test(m)
+          ? "Payment cancelled in your wallet. Nothing was charged."
+          : /signTransaction is not a function/.test(m)
+            ? "This wallet can't sign transactions, so it can't pay. Try Phantom, Solflare or Backpack."
+            : m,
+      };
     }
-    chat[chat.length - 1] = item;
-    saveChat();
+    chat.items[chat.items.length - 1] = item;
+    await saveChat([user, item]);
     paint();
     note();
     $("#pg-send").disabled = false;
@@ -701,20 +771,337 @@ async function playground(r) {
   paint();
   await note();
 }
+/** A 402 decoded for display: what it costs and who it pays. */
+function paymentRequired(res) {
+  let req = null;
+  try {
+    req = JSON.parse(atob(res.headers.get("PAYMENT-REQUIRED") || ""));
+  } catch {}
+  const a = req?.accepts?.[0];
+  const who = app.providers.find((p) => p.payTo === a?.payTo);
+  return { role: "bot", kind: "pay", amount: a ? Number(a.amount) / 1e6 : null, payTo: a?.payTo, provider: who?.name, network: a?.network, reason: req?.error ?? null };
+}
 function chatItem(m) {
   if (m.role === "user") return `<div class="msg-user">${esc(m.text)}</div>`;
-  if (m.pending) return `<div class="msg-bot caption">Routing and calling the provider…</div>`;
+  if (m.pending) return `<div class="msg-bot"><div class="step-note"><span class="spinner"></span>${esc(m.text ?? "Working…")}</div></div>`;
   if (m.kind === "error") return `<div class="msg-bot"><div class="row">${pill("bad", "Not answered")}<span class="secondary">${esc(m.text)}</span></div></div>`;
   if (m.kind === "pay")
     return `<div class="msg-bot card stack-sm"><div class="row">${pill("pending", "Payment required")}<span>${m.amount != null ? `$${m.amount.toFixed(3)} USDC` : "USDC"} to ${esc(m.provider ?? "the provider")}</span></div>
-      <div class="secondary">This gateway charges per call over x402. A browser can't pay yet; agents pay automatically through the MCP server or <span class="mono">RachmaClient</span> with a funded wallet.</div>
-      <div class="row caption">pay to ${addr(m.payTo)} · ${esc(networkName(m.network))}</div><a class="btn" href="#/connect" style="align-self:flex-start">Connect an agent</a></div>`;
+      <div class="secondary">${
+        m.reason
+          ? `The payment didn't go through${/simulation_failed|insufficient/i.test(m.reason) ? " — the transfer failed its check, usually because the wallet holds no devnet USDC" : `: ${esc(m.reason)}`}. Make sure your wallet is on devnet and holds devnet USDC (faucet.circle.com).`
+          : app.me
+            ? "The payment didn't go through. Check that your wallet is on devnet and holds devnet USDC."
+            : "This gateway charges per call over x402. Sign in with a Solana wallet to pay from the browser, or let an agent pay through MCP or RachmaClient."
+      }</div>
+      <div class="row caption">pay to ${addr(m.payTo)} · ${esc(networkName(m.network))}</div>
+      <div class="row">${app.me ? "" : `<button class="btn btn-primary" data-action="signin">Sign in to pay</button>`}<a class="btn" href="#/connect">Connect an agent</a></div></div>`;
   return `<div class="msg-bot"><div style="white-space:pre-wrap">${esc(m.text)}</div>
     <div class="msg-meta">
       <div>${icon("alt_route")}Routed to <b>${esc(m.provider.name)}</b> · ${price(m.provider.priceUsd)} · reputation ${pct(m.provider.reputation)} · ${m.latency} ms</div>
-      <div>${icon("payments")}${app.config.x402.enabled ? "Paid in USDC over x402" : "Free local mode — no payment taken"}</div>
+      <div>${icon("payments")}${
+        m.paid
+          ? m.paid.tx
+            ? `Paid ${price(m.paid.usd)} USDC from your wallet ${addr(m.paid.tx, "tx")}`
+            : `Paid ${price(m.paid.usd)} USDC over x402`
+          : "Free local mode — no payment taken"
+      }</div>
       <div>${icon("receipt_long")}Receipt <a class="mono" href="#/receipts/${esc(m.receipt)}">${esc(short(m.receipt, 12, 4))}</a>${m.valid == null ? "" : m.valid ? pill("ok", "Signature valid") : pill("bad", "Signature invalid")}</div>
     </div></div>`;
+}
+
+// ---------- wallets and sign-in ----------
+const WALLETS = [
+  { id: "phantom", name: "Phantom", get: () => window.phantom?.solana ?? (window.solana?.isPhantom ? window.solana : null), url: "https://phantom.com/download" },
+  { id: "solflare", name: "Solflare", get: () => (window.solflare?.isSolflare ? window.solflare : null), url: "https://solflare.com/download" },
+  { id: "backpack", name: "Backpack", get: () => window.backpack ?? null, url: "https://backpack.app/download" },
+];
+const pubkeyOf = (p) => p?.publicKey?.toBase58?.() ?? p?.publicKey?.toString?.() ?? null;
+const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+function rememberedWallet() {
+  let id = null;
+  try {
+    id = localStorage.getItem("rachma.wallet");
+  } catch {}
+  const w = WALLETS.find((x) => x.id === id && x.get()) ?? WALLETS.find((x) => x.get());
+  return w ? { ...w, provider: w.get() } : null;
+}
+/** The connected wallet, checked against the signed-in account. */
+async function walletForPayment() {
+  const w = rememberedWallet();
+  if (!w) throw new Error("No Solana wallet found in this browser. Install Phantom, Solflare or Backpack.");
+  if (!pubkeyOf(w.provider)) await w.provider.connect();
+  const pk = pubkeyOf(w.provider);
+  if (pk !== app.me.wallet) throw new Error(`${w.name} is on ${short(pk)}, but you signed in as ${short(app.me.wallet)}. Switch accounts in ${w.name}, or sign out and sign in again.`);
+  return w;
+}
+let payModule = null;
+function loadPay() {
+  payModule ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/static/pay.js";
+    s.onload = () => (window.RachmaPay ? resolve(window.RachmaPay) : reject(new Error("payment module failed to load")));
+    s.onerror = () => reject(new Error("payment module failed to load"));
+    document.head.appendChild(s);
+  });
+  return payModule;
+}
+
+async function loadMe() {
+  const r = await fetch("/v1/me");
+  app.me = r.ok ? await r.json() : null;
+  renderAccount();
+}
+const roleLabel = { builder: "I build agents", provider: "I run a provider", observer: "Just looking" };
+const initial = (s) => (s || "?").trim()[0].toUpperCase();
+
+function renderAccount() {
+  const el = $("#account");
+  if (!app.me) {
+    el.innerHTML = `<button class="btn" data-action="signin">${icon("account_balance_wallet")}Sign in</button>`;
+    return;
+  }
+  const name = app.me.user?.name ?? "Finish sign-up";
+  el.innerHTML = `<button class="acct-btn" id="acct-btn" aria-haspopup="menu" aria-expanded="false"><span class="avatar">${esc(initial(app.me.user?.name ?? app.me.wallet))}</span><span class="acct-name">${esc(name)}</span><span class="mono-sm">${esc(short(app.me.wallet, 4, 4))}</span></button>
+    <div class="acct-menu" id="acct-menu" role="menu" hidden>
+      <div class="acct-head"><b>${esc(name)}</b><div class="mono-sm">${esc(short(app.me.wallet, 8, 6))}</div>${app.me.user ? `<div class="caption">${esc(roleLabel[app.me.user.role] ?? app.me.user.role)}</div>` : ""}</div>
+      <a href="#/account" role="menuitem">${icon("account_circle")}My account</a>
+      <a href="#/console" role="menuitem">${icon("dns")}Provider console</a>
+      <a href="#/playground" role="menuitem">${icon("terminal")}Playground</a>
+      <button data-action="signout" role="menuitem">${icon("logout")}Sign out</button>
+    </div>`;
+  const btn = $("#acct-btn");
+  btn.addEventListener("click", () => {
+    const m = $("#acct-menu");
+    m.hidden = !m.hidden;
+    btn.setAttribute("aria-expanded", String(!m.hidden));
+  });
+}
+document.addEventListener("click", (e) => {
+  const m = $("#acct-menu");
+  if (m && !m.hidden && !e.target.closest("#account")) m.hidden = true;
+  if (m && e.target.closest("#acct-menu a")) m.hidden = true;
+});
+
+async function signOut() {
+  await api.post("/v1/auth/logout").catch(() => {});
+  try {
+    await rememberedWallet()?.provider?.disconnect?.();
+  } catch {}
+  app.me = null;
+  chat.loadedFor = undefined;
+  renderAccount();
+  toast("Signed out");
+  render();
+}
+
+/** Sign-In With Solana: connect, sign a one-time message, then (first time only) create the profile. */
+function openSignIn() {
+  const box = $("#modal");
+  const close = () => {
+    box.innerHTML = "";
+  };
+  const frame = (inner) => {
+    box.innerHTML = `<div class="modal" id="modal-bg"><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="spread"><h2 class="section-title" id="modal-title">Sign in to Rachma</h2><button class="icon-btn" id="modal-x" aria-label="Close" data-tip="Close" data-tip-pos="below">${icon("close")}</button></div>${inner}</div></div>`;
+    $("#modal-x").addEventListener("click", close);
+    $("#modal-bg").addEventListener("click", (e) => e.target.id === "modal-bg" && close());
+  };
+  const choose = (error) => {
+    frame(`<p class="secondary">Sign in with a Solana wallet. You'll sign a short message to prove it's yours — no transaction, no fee. The first time, this creates your account.</p>
+      ${error ? `<p class="form-error">${esc(error)}</p>` : ""}
+      <div class="stack-sm" style="gap:8px">${WALLETS.map((w) => {
+        const found = !!w.get();
+        return found
+          ? `<button class="wallet-opt" data-wallet="${w.id}"><span class="row"><span class="wallet-mark">${w.name[0]}</span>${w.name}</span><span class="caption">Detected</span></button>`
+          : `<a class="wallet-opt" href="${w.url}" target="_blank" rel="noreferrer"><span class="row"><span class="wallet-mark">${w.name[0]}</span>${w.name}</span><span class="caption">Install ${icon("open_in_new")}</span></a>`;
+      }).join("")}</div>
+      <p class="caption">Rachma runs on Solana ${esc(app.config.cluster)}. Paying for calls needs devnet USDC in the same wallet.</p>`);
+    for (const b of box.querySelectorAll("[data-wallet]")) b.addEventListener("click", () => connectAndSign(b.dataset.wallet));
+    box.querySelector("[data-wallet]")?.focus();
+  };
+  const busy = (text) => frame(`<div class="step-note"><span class="spinner"></span>${esc(text)}</div>`);
+  const profile = (error) => {
+    frame(`<p class="secondary">Wallet verified: <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span>. One last step — tell us who you are.</p>
+      ${error ? `<p class="form-error">${esc(error)}</p>` : ""}
+      <label class="field"><span class="caption">Display name</span><input class="input" id="su-name" maxlength="40" placeholder="Ada's agents" /></label>
+      <label class="field"><span class="caption">What brings you here</span><select class="select" id="su-role">${Object.entries(roleLabel).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+      <button class="btn btn-primary" id="su-go" style="justify-content:center">Create account</button>`);
+    $("#modal-title").textContent = "Create your account";
+    enhanceSelects($("#modal"));
+    const go = async () => {
+      const res = await api.post("/v1/auth/signup", { name: $("#su-name").value, role: $("#su-role").value });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return profile(d.error ?? `HTTP ${res.status}`);
+      app.me.user = d.user;
+      done(`Welcome, ${d.user.name}`);
+    };
+    $("#su-go").addEventListener("click", go);
+    $("#su-name").addEventListener("keydown", (e) => e.key === "Enter" && go());
+    $("#su-name").focus();
+  };
+  const done = (msg) => {
+    close();
+    chat.loadedFor = undefined;
+    renderAccount();
+    toast(msg);
+    render();
+  };
+  async function connectAndSign(id) {
+    const w = WALLETS.find((x) => x.id === id);
+    const p = w?.get();
+    if (!p) return choose(`${w?.name ?? "That wallet"} isn't available in this browser.`);
+    try {
+      busy(`Connecting to ${w.name}…`);
+      await p.connect();
+      const wallet = pubkeyOf(p);
+      if (!wallet) throw new Error(`${w.name} didn't share an account`);
+      try {
+        localStorage.setItem("rachma.wallet", id);
+      } catch {}
+      const nonce = await api.post("/v1/auth/nonce", { wallet });
+      const { message, error } = await nonce.json();
+      if (!nonce.ok) throw new Error(error);
+      busy(`Approve the sign-in message in ${w.name}…`);
+      const out = await p.signMessage(new TextEncoder().encode(message), "utf8");
+      const signature = out?.signature ?? out;
+      busy("Checking the signature…");
+      const res = await api.post("/v1/auth/verify", { wallet, message, signature: b64(new Uint8Array(signature)) });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error);
+      app.me = d;
+      if (d.user) done(`Signed in as ${d.user.name}`);
+      else profile();
+    } catch (e) {
+      const m = String(e?.message ?? e);
+      choose(/reject|denied|cancel/i.test(m) ? "You cancelled the request in your wallet." : m);
+    }
+  }
+  if (app.me && !app.me.user) profile();
+  else choose();
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-action]");
+  if (!a) return;
+  if (a.dataset.action === "signin") openSignIn();
+  if (a.dataset.action === "signout") signOut();
+});
+
+// ---------- My account ----------
+function signInPrompt(title, text) {
+  view.innerHTML = `<div class="view"><div class="card stack-sm" style="max-width:560px;margin:48px auto;text-align:center;align-items:center">
+    <span class="avatar lg">${icon("account_balance_wallet")}</span><h1 class="page-title">${esc(title)}</h1><p class="secondary">${esc(text)}</p>
+    <button class="btn btn-primary" data-action="signin">Sign in with a wallet</button></div></div>`;
+}
+async function account() {
+  if (!app.me) return signInPrompt("Your account", "Sign in with a Solana wallet to see your calls, receipts and spend, and to keep your Playground history.");
+  if (!app.me.user) {
+    view.innerHTML = `<div class="view"><div class="card stack-sm" style="max-width:560px;margin:48px auto;text-align:center;align-items:center"><h1 class="page-title">Finish creating your account</h1><p class="secondary">Your wallet is verified. Add a name to finish.</p><button class="btn btn-primary" data-action="signin">Continue</button></div></div>`;
+    return;
+  }
+  const u = app.me.user;
+  view.innerHTML = `<div class="view stack">
+    <div class="spread"><div class="row" style="gap:16px"><span class="avatar lg">${esc(initial(u.name))}</span><div><h1 class="page-title">${esc(u.name)}</h1>
+      <div class="row secondary">${pill("ok", "Wallet verified")}${addr(app.me.wallet, "address", 6, 6)}<span class="caption">member since ${new Date(u.createdAt).toLocaleDateString()}</span></div></div></div>
+      <button class="btn" data-action="signout">${icon("logout")}Sign out</button></div>
+    <div class="stats" id="ac-stats"></div>
+    <section class="card stack-sm"><h2 class="section-title">Profile</h2>
+      <div class="form-grid"><label class="field"><span class="caption">Display name</span><input class="input" id="ac-name" maxlength="40" value="${esc(u.name)}" /></label>
+      <label class="field"><span class="caption">Role</span><select class="select" id="ac-role">${Object.entries(roleLabel).map(([v, l]) => `<option value="${v}" ${v === u.role ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+      <div class="row"><button class="btn btn-primary" id="ac-save">Save changes</button><span id="ac-msg"></span></div></section>
+    <section class="stack-sm"><div class="spread"><h2 class="section-title">Your calls</h2><a class="caption" href="#/playground">Make a call →</a></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Provider</th><th>Price</th><th>Receipt</th><th>Payment</th></tr></thead><tbody id="ac-calls"></tbody></table></div></section>
+  </div>`;
+  $("#ac-save").addEventListener("click", async () => {
+    const res = await api.request("PATCH", "/v1/me", { name: $("#ac-name").value, role: $("#ac-role").value });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return ($("#ac-msg").innerHTML = `<span class="form-error">${esc(d.error ?? "Couldn't save")}</span>`);
+    app.me.user = d.user;
+    renderAccount();
+    $("#ac-msg").innerHTML = pill("ok", "Saved");
+  });
+  app.update = async () => {
+    const r = await api.get("/v1/me/calls");
+    const t = r.total;
+    $("#ac-stats").innerHTML = [
+      [t.calls, "calls"],
+      [`$${(t.spentMicroUsd / 1e6).toFixed(4)}`, "spent"],
+      [t.paidOnChain, "paid on-chain"],
+      [app.config.x402.enabled ? "USDC" : "Free", app.config.x402.enabled ? "payments (x402)" : "local mode"],
+    ]
+      .map(([v, l]) => `<div class="stat"><b>${v}</b><span class="caption">${l}</span></div>`)
+      .join("");
+    $("#ac-calls").innerHTML = r.calls.length
+      ? r.calls
+          .map(
+            (c) => `<tr><td class="caption">${ago(c.created_at)}</td><td>${esc(providerName(c.provider_id))}</td><td>$${(c.price_micro_usd / 1e6).toFixed(4)}</td>
+            <td><a class="mono" href="#/receipts/${esc(c.receipt_id)}">${esc(short(c.receipt_id, 12, 4))}</a></td><td>${c.payment_tx ? addr(c.payment_tx, "tx") : `<span class="caption">no payment (free mode)</span>`}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="5"><div class="empty">No calls yet. Ask something in the <a href="#/playground">Playground</a>.</div></td></tr>`;
+  };
+}
+
+// ---------- Provider console ----------
+async function consoleView() {
+  if (!app.me) return signInPrompt("Provider console", "Sign in with the wallet that runs your provider to see your listing, stake and earnings — or to ask to list a model.");
+  const p = app.me.provider;
+  if (p) {
+    const d = await api.get(`/v1/providers/${encodeURIComponent(p.id)}`);
+    const lp = d.provider;
+    const slashed = d.checks.reduce((s, c) => s + (c.slashedUsd || 0), 0);
+    view.innerHTML = `<div class="view stack">
+      <div class="spread"><div><span class="caption">Provider console</span><div class="row"><h1 class="page-title">${esc(lp.name)}</h1>${lp.active ? pill("ok", "Active") : pill("bad", "Inactive")}</div>
+        <div class="row secondary">Listed for <span class="mono">${esc(lp.model)}</span> at ${price(lp.priceUsd)} a call · paid to ${addr(lp.payTo)}</div></div>
+        <a class="btn" href="#/providers/${esc(lp.id)}">Public page</a></div>
+      <div class="stats">
+        <div class="stat"><b>${usd(lp.stakeUsd)}</b><span class="caption">staked${slashed ? ` · ${usd(slashed)} slashed` : ""}</span></div>
+        <div class="stat"><b>${pct(lp.reputation)}</b><span class="caption">reputation · ${lp.checksPassed} passed, ${lp.checksFailed} failed</span></div>
+        <div class="stat"><b>${lp.calls}</b><span class="caption">paid calls</span></div>
+        <div class="stat"><b>${usd(lp.calls * lp.priceUsd, 3)}</b><span class="caption">earned in USDC</span></div>
+      </div>
+      <section class="stack-sm"><h2 class="section-title">Latest checks</h2>${d.checks.length ? d.checks.slice(0, 8).map(checkLine).join("") : `<div class="empty">No checks yet.</div>`}</section>
+      <section class="card-quiet stack-sm"><h2 class="section-title">Keep your stake healthy</h2><p class="secondary">A failed spot-check slashes ${(app.config.staking.slashBps ?? 0) / 100}% of your stake. Below ${usd(app.config.staking.minStakeUsd ?? 0)} you stop receiving calls. Top up with <span class="mono">add_stake</span> from this wallet.</p></section>
+    </div>`;
+    return;
+  }
+  view.innerHTML = `<div class="view stack">
+    <div><h1 class="page-title">Provider console</h1><p class="secondary">Your wallet <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span> doesn't run a provider yet. Ask to list a model below — after review, you stake USDC on-chain from this wallet and start receiving paid calls.</p></div>
+    <section class="card stack-sm"><h2 class="section-title">Request a listing</h2>
+      <div class="form-grid">
+        <label class="field"><span class="caption">Provider name</span><input class="input" id="ap-name" maxlength="60" placeholder="Lagos GPU Co." /></label>
+        <label class="field"><span class="caption">Model you serve</span><input class="input" id="ap-model" maxlength="64" placeholder="llama-3.3-70b" /></label>
+        <label class="field"><span class="caption">Price a call (USD)</span><input class="input" id="ap-price" type="number" min="0.001" max="1" step="0.001" value="0.003" /></label>
+        <label class="field"><span class="caption">OpenAI-compatible endpoint</span><input class="input" id="ap-endpoint" maxlength="200" placeholder="https://api.example.com/v1" /></label>
+        <label class="field"><span class="caption">Contact (email, X or Telegram)</span><input class="input" id="ap-contact" maxlength="120" placeholder="@you" /></label>
+      </div>
+      <div class="row"><button class="btn btn-primary" id="ap-go">Request listing</button><span id="ap-msg"></span></div>
+      <p class="caption">Minimum stake on ${esc(app.config.cluster)}: ${usd(app.config.staking.minStakeUsd ?? 0)}. A failed spot-check slashes ${(app.config.staking.slashBps ?? 0) / 100}% of it.</p>
+    </section>
+    <section class="stack-sm"><h2 class="section-title">Your requests</h2><div id="ap-list"></div></section>
+    <section class="stack-sm op-only" style="display:flex"><h2 class="section-title">All requests (operator)</h2><div id="ap-all"></div></section>
+  </div>`;
+  const appRow = (a, withWallet) => `<div class="spread" style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="cell-name"><span><b>${esc(a.name)}</b> · <span class="mono">${esc(a.model)}</span> · ${price(a.price_usd)} a call</span><span class="caption">${esc(a.endpoint)} · ${esc(a.contact)}${withWallet ? ` · ${esc(short(a.wallet, 4, 4))}` : ""}</span></div><div class="row">${pill("pending", "Submitted")}<span class="caption">${ago(a.created_at)}</span></div></div>`;
+  const list = async () => {
+    const [{ applications }, all] = await Promise.all([api.get("/v1/me/applications"), api.get("/admin/applications").catch(() => ({ applications: [] }))]);
+    $("#ap-list").innerHTML = applications.length ? applications.map((a) => appRow(a, false)).join("") : `<div class="empty">No requests yet.</div>`;
+    $("#ap-all").innerHTML = all.applications.length ? all.applications.map((a) => appRow(a, true)).join("") : `<div class="empty">No requests yet.</div>`;
+  };
+  $("#ap-go").addEventListener("click", async () => {
+    const res = await api.post("/v1/me/applications", {
+      name: $("#ap-name").value,
+      model: $("#ap-model").value,
+      priceUsd: Number($("#ap-price").value),
+      endpoint: $("#ap-endpoint").value,
+      contact: $("#ap-contact").value,
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return ($("#ap-msg").innerHTML = `<span class="form-error">${esc(d.error ?? "Couldn't send")}</span>`);
+    $("#ap-msg").innerHTML = pill("ok", "Request sent");
+    for (const id of ["#ap-name", "#ap-model", "#ap-endpoint", "#ap-contact"]) $(id).value = "";
+    list();
+  });
+  await list();
 }
 
 // ---------- Connect agent ----------
@@ -761,4 +1148,4 @@ console.log("paid in tx", r.paymentTx);`;
 }
 
 // ---------- start ----------
-loadShell().then(render);
+Promise.all([loadShell(), loadMe().catch(() => renderAccount())]).then(render);

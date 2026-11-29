@@ -21,6 +21,9 @@
             <a href="#/receipts" data-route="receipts"><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>Receipts</a>
             <a href="#/playground" data-route="playground"><span class="material-symbols-outlined" aria-hidden="true">terminal</span>Playground</a>
             <a href="#/connect" data-route="connect"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Connect agent</a>
+            <div class="nav-sep"></div>
+            <a href="#/account" data-route="account"><span class="material-symbols-outlined" aria-hidden="true">account_circle</span>My account</a>
+            <a href="#/console" data-route="console"><span class="material-symbols-outlined" aria-hidden="true">dns</span>Provider console</a>
           </nav>
         </div>
         <div class="side-foot">
@@ -40,12 +43,14 @@
             <span class="pill hide-sm" id="chain-pill"><i></i>…</span>
             <span class="pill hide-sm" id="pay-pill"><i></i>…</span>
             <button type="button" class="toggle" id="operator" role="switch" aria-checked="false" data-tip="Run checks, post batches" data-tip-pos="below">Operator<span></span></button>
+            <div class="acct" id="account"></div>
           </div>
         </header>
         <div id="banner"></div>
         <div id="view"></div>
       </div>
     </div>
+    <div id="modal"></div>
     <script src="/static/app.js"></script>
   </body>
 </html>
