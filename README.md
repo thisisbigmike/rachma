@@ -27,6 +27,19 @@ Built for the Solana Foundation RFS *"An open marketplace for AI inference"* and
 
 ---
 
+## Built during the hackathon
+
+All of Rachma was built during the hackathon, starting on 2026-11-28. None of it existed before kickoff. The first day's work went into git as one commit, which is why the history starts with a large initial commit.
+
+| Date | Work | Commit |
+|---|---|---|
+| 2026-11-28 | Gateway (OpenAI-compatible API, x402 paywall, router, signed receipts, Merkle batching, spot-check verifier), dashboard, MCP server and demo agent, Anchor program | [`f4921ad`](https://github.com/thisisbigmike/rachma/commit/f4921ad) |
+| 2026-11-28 | Paid mode on devnet: fixed x402 double-settling, which had charged agents and returned a 402; program built with Anchor 0.32.1 and given its own ID | [`aa67b3b`](https://github.com/thisisbigmike/rachma/commit/aa67b3b) |
+| 2026-11-28 | Program deployed to devnet, config initialized, three providers registered with USDC stake, full demo run with on-chain checks and real payments | [`49d9368`](https://github.com/thisisbigmike/rachma/commit/49d9368) |
+| 2026-11-29 | Demo video, logo, banner and devnet evidence links | [`6256e02`](https://github.com/thisisbigmike/rachma/commit/6256e02) |
+
+The devnet transactions linked above carry their own on-chain timestamps.
+
 ## Layout
 
 ```
