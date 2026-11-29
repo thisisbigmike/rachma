@@ -1,4 +1,17 @@
+![Rachma: verified inference for AI agents, settled on Solana](docs/banner.png)
+
 # Rachma
+
+**Demo video (84 s):** https://youtu.be/xz3DBQS6nSg
+
+**Live on Solana devnet**, from the run shown in the video:
+
+| What | Link |
+|---|---|
+| Rachma program | [`3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4`](https://explorer.solana.com/address/3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4?cluster=devnet) |
+| Slash: BudgetLlama fails a spot-check, 1 USDC moves from its stake vault to the treasury | [`5u9DXmnK…YooG`](https://explorer.solana.com/tx/5u9DXmnKY4zBBfmtgEGuEJzE4sDKw4dVpfsW8FarJdTcrvi7rnc7szUoaCUkVHLkkBNvhiCen1Jr9AfKqvDRYooG?cluster=devnet) |
+| x402 payment: an agent pays Kora $0.003 in USDC for one call | [`5EZN1Hng…pqWk`](https://explorer.solana.com/tx/5EZN1HngW85DFxkSqs1NpQNAN7YvcoPGYzoodpL6mWp3Vh6ioo3wG52a2sWZ8kppMsFqsY2Hi7biT56kgUivqpWk?cluster=devnet) |
+| Receipts: Merkle root of 6 calls posted with `post_receipts` | [`3HCKvQXa…6vtY`](https://explorer.solana.com/tx/3HCKvQXawaRX4cU74msw5PSbpXtNdeqNxPQioAzZnegqpSYNQkShCFxJWyWNy2xcRZZAM25qrHxXqYeSGs2h6vtY?cluster=devnet) |
 
 **Inference you can verify.** An open marketplace where AI agents discover, compare, pay for and verify model inference. Payments run per call in USDC over x402, and stake, receipts and reputation are settled on Solana.
 
