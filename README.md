@@ -37,7 +37,7 @@ All of Rachma was built during the hackathon, starting on 2026-11-28. None of it
 | 2026-11-28 | Paid mode on devnet: fixed x402 double-settling, which had charged agents and returned a 402; program built with Anchor 0.32.1 and given its own ID | [`aa67b3b`](https://github.com/thisisbigmike/rachma/commit/aa67b3b) |
 | 2026-11-28 | Program deployed to devnet, config initialized, three providers registered with USDC stake, full demo run with on-chain checks and real payments | [`49d9368`](https://github.com/thisisbigmike/rachma/commit/49d9368) |
 | 2026-11-29 | Demo video, logo, banner and devnet evidence links | [`6256e02`](https://github.com/thisisbigmike/rachma/commit/6256e02) |
-| 2026-11-29 | New web app from the Stitch design: landing page, Market, Verification, Receipts (with Merkle proof view), Provider, Playground, Connect agent | this commit |
+| 2026-11-29 | New web app from the Stitch design: landing page, Market, Verification, Receipts (with Merkle proof view), Provider, Playground, Connect agent | [`29717d4`](https://github.com/thisisbigmike/rachma/commit/29717d4) |
 
 The devnet transactions linked above carry their own on-chain timestamps.
 
