@@ -38,7 +38,7 @@ All of Rachma was built during the hackathon, starting on 2026-11-28. None of it
 | 2026-11-28 | Program deployed to devnet, config initialized, three providers registered with USDC stake, full demo run with on-chain checks and real payments | [`49d9368`](https://github.com/thisisbigmike/rachma/commit/49d9368) |
 | 2026-11-29 | Demo video, logo, banner and devnet evidence links | [`6256e02`](https://github.com/thisisbigmike/rachma/commit/6256e02) |
 | 2026-11-29 | New web app from the Stitch design: landing page, Market, Verification, Receipts (with Merkle proof view), Provider, Playground, Connect agent | [`29717d4`](https://github.com/thisisbigmike/rachma/commit/29717d4) |
-| 2026-11-29 | Wallet sign-in and sign-up, paying from the browser over x402, My account, Provider console, saved Playground history, live landing page | this commit |
+| 2026-11-29 | Wallet sign-in and sign-up, paying from the browser over x402, My account, Provider console, saved Playground history, live landing page | [`95a8308`](https://github.com/thisisbigmike/rachma/commit/95a8308) |
 
 The devnet transactions linked above carry their own on-chain timestamps.
 
