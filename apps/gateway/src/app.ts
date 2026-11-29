@@ -222,7 +222,7 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
     const type = types[file.split(".").pop() ?? ""];
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(file) || !type) return c.notFound();
     try {
-      return c.body(readFileSync(resolve(GATEWAY_ROOT, "public/static", file)), 200, { "content-type": type });
+      return c.body(readFileSync(resolve(GATEWAY_ROOT, "public/static", file)), 200, { "content-type": type, "cache-control": "no-cache" });
     } catch {
       return c.notFound();
     }

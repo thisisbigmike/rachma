@@ -37,7 +37,7 @@ const ago = (ms) => {
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
   return new Date(ms).toLocaleDateString();
 };
-const icon = (name) => `<span class="material-symbols-outlined">${name}</span>`;
+const icon = (name) => `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
 const pill = (kind, text) => `<span class="pill ${kind}"><i></i>${esc(text)}</span>`;
 
 /** Explorer link for an address or tx; local "mem_" ids from memory mode have none. */
@@ -67,6 +67,98 @@ function toast(text) {
   t.textContent = text;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 1600);
+}
+
+// ---------- custom controls over native inputs ----------
+/** Replaces each <select> with a styled menu. The select stays (hidden) as the value, and fires input/change. */
+function enhanceSelects(root) {
+  for (const sel of root.querySelectorAll("select:not([data-enhanced])")) {
+    sel.dataset.enhanced = "1";
+    const wrap = document.createElement("div");
+    wrap.className = sel.closest(".chip-select") ? "dd dd-chip" : "dd";
+    sel.before(wrap);
+    sel.classList.add("dd-native");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "dd-btn";
+    btn.setAttribute("aria-haspopup", "listbox");
+    btn.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "dd-menu";
+    menu.setAttribute("role", "listbox");
+    menu.hidden = true;
+    wrap.append(sel, btn, menu);
+    const paint = () => {
+      btn.innerHTML = `<span>${esc(sel.selectedOptions[0]?.textContent ?? "")}</span>${icon("expand_more")}`;
+      btn.setAttribute("aria-label", sel.selectedOptions[0]?.textContent ?? "Choose");
+      menu.innerHTML = [...sel.options]
+        .map((o, i) => `<button type="button" role="option" class="dd-opt" data-i="${i}" aria-selected="${o.selected}">${esc(o.textContent)}${o.selected ? icon("check") : ""}</button>`)
+        .join("");
+    };
+    const open = (on) => {
+      menu.hidden = !on;
+      btn.setAttribute("aria-expanded", String(on));
+      if (!on) return;
+      wrap.classList.toggle("up", btn.getBoundingClientRect().bottom + Math.min(260, sel.options.length * 38 + 12) > innerHeight);
+      (menu.querySelector('[aria-selected="true"]') ?? menu.firstElementChild)?.focus();
+    };
+    btn.addEventListener("click", () => open(menu.hidden));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        open(true);
+      }
+    });
+    menu.addEventListener("click", (e) => {
+      const o = e.target.closest(".dd-opt");
+      if (!o) return;
+      sel.selectedIndex = Number(o.dataset.i);
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      paint();
+      open(false);
+      btn.focus();
+    });
+    menu.addEventListener("keydown", (e) => {
+      const opts = [...menu.querySelectorAll(".dd-opt")];
+      const i = opts.indexOf(document.activeElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        opts[Math.max(0, Math.min(opts.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+      } else if (e.key === "Escape") {
+        open(false);
+        btn.focus();
+      } else if (e.key === "Tab") open(false);
+    });
+    paint();
+  }
+}
+document.addEventListener("click", (e) => {
+  for (const m of document.querySelectorAll(".dd-menu:not([hidden])")) {
+    if (m.parentElement.contains(e.target)) continue;
+    m.hidden = true;
+    m.previousElementSibling?.setAttribute("aria-expanded", "false");
+  }
+});
+
+/** Chevron steppers on number fields (native spinners are hidden in CSS). */
+function enhanceNumbers(root) {
+  for (const input of root.querySelectorAll('.field input[type="number"]:not([data-enhanced])')) {
+    input.dataset.enhanced = "1";
+    const wrap = document.createElement("span");
+    wrap.className = "num";
+    input.before(wrap);
+    const steps = document.createElement("span");
+    steps.className = "num-steps";
+    steps.innerHTML = `<button type="button" tabindex="-1" aria-label="Increase">${icon("expand_less")}</button><button type="button" tabindex="-1" aria-label="Decrease">${icon("expand_more")}</button>`;
+    wrap.append(input, steps);
+    const step = (up) => {
+      up ? input.stepUp() : input.stepDown();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    steps.children[0].addEventListener("click", () => step(true));
+    steps.children[1].addEventListener("click", () => step(false));
+  }
 }
 
 // ---------- shell ----------
@@ -134,6 +226,8 @@ async function render() {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
   await routes[r.name](r);
+  enhanceSelects(view);
+  enhanceNumbers(view);
   if (app.update) {
     await app.update();
     app.timer = setInterval(() => document.visibilityState === "visible" && app.update?.(), 4000);
@@ -152,7 +246,7 @@ async function market() {
       <div class="grid-3">
         <label class="field"><span class="caption">Model</span>
           <select class="select" id="rt-model">${models.map((m) => `<option>${esc(m)}</option>`).join("")}</select></label>
-        <label class="field"><span class="caption">Minimum reputation (%)</span><input class="input" id="rt-min" type="number" min="0" max="100" value="90" /></label>
+        <label class="field"><span class="caption">Minimum reputation (%)</span><input class="input" id="rt-min" type="number" min="0" max="100" step="5" value="90" /></label>
         <label class="field"><span class="caption">Maximum price (USD a call)</span><input class="input" id="rt-max" type="number" min="0" step="0.001" value="0.01" /></label>
       </div>
       <div class="spread"><div class="stack-sm" style="gap:4px" id="rt-out"></div><button class="btn btn-primary" id="rt-try">Try this route</button></div>
@@ -501,7 +595,7 @@ async function playground(r) {
     const route = await api.get(`/v1/route?${q}`).catch(() => null);
     $("#pg-note").innerHTML = route?.pick
       ? `<span>Next call goes to <b>${esc(route.pick.name)}</b> · ${price(route.pick.priceUsd)}${app.config.x402.enabled ? " in USDC" : " (free local mode)"}</span>${route.excluded.length ? `<span>Not picked: ${route.excluded.map((e) => esc(providerName(e.id))).join(", ")}</span>` : ""}`
-      : `<span>${pill("pending", "No provider meets these limits")}</span>`;
+      : `<span class="row">${pill("pending", "No provider meets these limits")}<span>${(route?.excluded ?? []).map((e) => `${esc(providerName(e.id))}: ${esc(e.reason)}`).join(" · ")}</span></span>`;
   };
   for (const id of ["#pg-model", "#pg-min", "#pg-max"]) $(id).addEventListener("input", note);
   const send = async () => {
