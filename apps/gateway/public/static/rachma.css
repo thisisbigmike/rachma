@@ -1,11 +1,12 @@
-/* Rachma design system: monochrome, flat. Colour appears only on 6px status dots. */
+/* Rachma design system: monochrome, flat, pure black. Colour appears only on 6px status dots. */
 :root {
-  --canvas: #212121;
-  --chrome: #171717;
-  --card: #2f2f2f;
-  --hover: #3a3a3a;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.3);
+  color-scheme: dark;
+  --canvas: #000000;
+  --chrome: #000000;
+  --card: #0a0a0a;
+  --hover: #161616;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.24);
   --text: #ececec;
   --text-2: #b4b4b4;
   --muted: #8f8f8f;
@@ -719,7 +720,7 @@ p {
 /* scrollbars: thin, on the surface colours */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a3a3a transparent;
+  scrollbar-color: #1f1f1f transparent;
 }
 ::-webkit-scrollbar {
   width: 10px;
@@ -729,13 +730,13 @@ p {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #3a3a3a;
+  background: #1f1f1f;
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #4a4a4a;
+  background-color: #2e2e2e;
 }
 
 /* number fields: no native spinners; .num-field adds chevron steppers */
@@ -963,7 +964,7 @@ button.toggle {
   position: fixed;
   inset: 0;
   z-index: 25;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.75);
 }
 .drawer {
   z-index: 30;
@@ -995,7 +996,7 @@ button.toggle {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.8);
 }
 .modal-card {
   width: min(440px, 100%);
