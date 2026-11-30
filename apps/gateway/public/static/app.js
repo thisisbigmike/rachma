@@ -563,9 +563,9 @@ async function providerView(r) {
   const x = (i) => (points.length === 1 ? W / 2 : 48 + (i * (W - 68)) / (points.length - 1));
   const y = (v) => 16 + (1 - v) * (H - 36);
   const chart = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Reputation after each check">
-    ${[1, 0.5, 0].map((v) => `<line x1="44" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.08)"/><text x="0" y="${y(v) + 4}" fill="#8f8f8f" font-size="11" font-family="Inter">${v * 100}%</text>`).join("")}
-    <polyline fill="none" stroke="#ececec" stroke-width="1.5" points="${points.map((pt, i) => `${x(i)},${y(pt.y)}`).join(" ")}"/>
-    ${points.map((pt, i) => `<circle cx="${x(i)}" cy="${y(pt.y)}" r="4" fill="${pt.c ? (pt.c.passed ? "#4ade80" : "#f87171") : "#8f8f8f"}"/>`).join("")}
+    ${[1, 0.5, 0].map((v) => `<line x1="44" x2="${W - 20}" y1="${y(v)}" y2="${y(v)}" stroke="#2e2e2e"/><text x="0" y="${y(v) + 4}" fill="#8f8b84" font-size="11" font-family="Inter">${v * 100}%</text>`).join("")}
+    <polyline fill="none" stroke="#f2f1ed" stroke-width="1.5" points="${points.map((pt, i) => `${x(i)},${y(pt.y)}`).join(" ")}"/>
+    ${points.map((pt, i) => `<circle cx="${x(i)}" cy="${y(pt.y)}" r="5" fill="${pt.c ? (pt.c.passed ? "#b38f6f" : "#710014") : "#8f8b84"}" stroke="${pt.c && !pt.c.passed ? "#f2f1ed" : "none"}" stroke-width="1.5"/>`).join("")}
   </svg>`;
 
   view.innerHTML = `<div class="view stack">
