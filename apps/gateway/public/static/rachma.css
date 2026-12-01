@@ -76,26 +76,11 @@
 [hidden] {
   display: none !important;
 }
-/* theme switch: theme.js animates the new snapshot as a circle growing from the toggle */
+/* theme switch: theme.js grows the new snapshot as a circle from the toggle; no default cross-fade */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
-}
-::view-transition-new(root) {
-  z-index: 1;
-}
-/* fallback where View Transitions are missing: cross-fade colours for one switch */
-.theme-fade,
-.theme-fade *,
-.theme-fade *::before,
-.theme-fade *::after {
-  transition:
-    background-color 0.45s ease,
-    color 0.45s ease,
-    border-color 0.45s ease,
-    fill 0.45s ease,
-    stroke 0.45s ease !important;
 }
 html,
 body {

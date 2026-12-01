@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { compress } from "hono/compress";
 import {
   requestHash,
   responseHash,
@@ -265,21 +266,30 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
   });
 
   // ---------- web: landing page at /, the app at /app, its assets under /static ----------
-  const page = (name: string) => readFileSync(resolve(GATEWAY_ROOT, "public", name), "utf8");
-  const landing = page("index.html");
-  const shell = page("app.html");
-  app.get("/", (c) => c.html(landing));
-  app.get("/app", (c) => c.html(shell));
+  // Browsers revalidate every load (no-cache) but get a body only when it changed (ETag → 304), gzipped.
+  const etag = (body: string | Uint8Array) => `W/"${createHash("sha1").update(body).digest("base64url")}"`;
+  const fresh = (c: Context, tag: string) => c.req.header("if-none-match") === tag;
+  const page = (name: string) => {
+    const html = readFileSync(resolve(GATEWAY_ROOT, "public", name), "utf8");
+    const tag = etag(html);
+    return (c: Context) => (fresh(c, tag) ? c.body(null, 304, { etag: tag }) : c.html(html, 200, { etag: tag, "cache-control": "no-cache" }));
+  };
+  app.get("/", compress(), page("index.html"));
+  app.get("/app", compress(), page("app.html"));
   const types: Record<string, string> = { css: "text/css", js: "text/javascript", svg: "image/svg+xml", png: "image/png" };
-  app.get("/static/:file", (c) => {
+  app.get("/static/:file", compress(), (c) => {
     const file = c.req.param("file");
     const type = types[file.split(".").pop() ?? ""];
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(file) || !type) return c.notFound();
+    let body: Uint8Array<ArrayBuffer>;
     try {
-      return c.body(readFileSync(resolve(GATEWAY_ROOT, "public/static", file)), 200, { "content-type": type, "cache-control": "no-cache" });
+      body = readFileSync(resolve(GATEWAY_ROOT, "public/static", file));
     } catch {
       return c.notFound();
     }
+    const tag = etag(body);
+    if (fresh(c, tag)) return c.body(null, 304, { etag: tag, "cache-control": "no-cache" });
+    return c.body(body, 200, { "content-type": type, "cache-control": "no-cache", etag: tag });
   });
 
   return app;

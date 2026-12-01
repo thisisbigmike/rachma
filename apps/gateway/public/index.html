@@ -11,7 +11,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300,0,0&display=block" rel="stylesheet" />
     <link rel="stylesheet" href="/static/rachma.css" />
-    <script src="/static/theme.js"></script>
+    <script>
+      // First paint in the right theme: the stored choice, else the system's. theme.js (deferred) wires the toggle.
+      (() => {
+        let t = null;
+        try {
+          t = localStorage.getItem("rachma-theme");
+        } catch {}
+        document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      })();
+    </script>
+    <script src="/static/theme.js" defer></script>
     <style>
       /* landing-only tokens, per theme */
       :root {
@@ -1021,7 +1031,7 @@
             cells.push({ x: Math.max(0, b.x - CW * rnd(2)), y: b.y - CH, age: 0, color: slash ? CRIMSON : SAND, alpha: slash ? 0.7 : LIGHT ? 0.5 : 0.3, life: slash ? 1.8 : 1.1 });
           }
           for (let i = cells.length - 1; i >= 0; i--) if ((cells[i].age += dt / cells[i].life) >= 1) cells.splice(i, 1);
-          draw();
+          if (!document.documentElement.classList.contains("theme-switching")) draw();
           requestAnimationFrame(tick);
         };
         layout();
