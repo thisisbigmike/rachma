@@ -220,10 +220,117 @@
         gap: 28px;
         padding: 48px;
       }
-      .lp-foot {
-        padding: 32px 0 48px;
-        border-top: 1px solid var(--line);
+      /* Footer with big wordmark: about + status, link columns that fold on phones, the name set large at the bottom */
+      .foot {
         margin-top: 48px;
+        border-top: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .foot-grid {
+        display: grid;
+        grid-template-columns: 1fr 1.3fr;
+        gap: 48px;
+        padding: 48px 0 40px;
+      }
+      .foot-about {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+        max-width: 380px;
+      }
+      .foot-about p {
+        font-size: 15px;
+        line-height: 24px;
+        color: var(--text-2);
+      }
+      .foot-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--text-2);
+      }
+      .foot-status i {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .foot-status.off i {
+        background: var(--muted);
+      }
+      .foot-cols {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+      }
+      .foot-col summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        list-style: none;
+        padding-bottom: 16px;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+        cursor: default;
+      }
+      .foot-col summary::-webkit-details-marker {
+        display: none;
+      }
+      .foot-col summary .material-symbols-outlined {
+        display: none;
+        font-size: 20px;
+        transition: transform 0.2s;
+      }
+      .foot-col ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .foot-col a {
+        font-size: 15px;
+        line-height: 24px;
+        color: var(--text-2);
+      }
+      .foot-col a:hover,
+      .foot-legal a:hover {
+        color: var(--text);
+      }
+      .foot-legal {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+        padding: 24px 0;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--muted);
+      }
+      .foot-mark {
+        height: 0.62em;
+        margin-top: -0.05em;
+        overflow: hidden;
+        font-size: 27.5vw;
+        line-height: 1;
+        font-weight: 600;
+        letter-spacing: -0.055em;
+        text-align: center;
+        white-space: nowrap;
+        color: #262626;
+        user-select: none;
+        transition: color 0.4s;
+      }
+      .foot-mark:hover {
+        color: var(--accent);
       }
       @media (max-width: 900px) {
         .wrap {
@@ -278,6 +385,33 @@
         }
         .closing {
           padding: 28px;
+        }
+        .foot-grid,
+        .foot-cols {
+          grid-template-columns: 1fr;
+        }
+        .foot-grid {
+          gap: 32px;
+          padding: 40px 0 24px;
+        }
+        .foot-cols {
+          gap: 0;
+        }
+        .foot-col {
+          border-top: 1px solid var(--line);
+        }
+        .foot-col summary {
+          padding: 16px 0;
+          cursor: pointer;
+        }
+        .foot-col summary .material-symbols-outlined {
+          display: inline-block;
+        }
+        .foot-col[open] summary .material-symbols-outlined {
+          transform: rotate(45deg);
+        }
+        .foot-col ul {
+          padding-bottom: 16px;
         }
         .hero-ctas {
           flex-direction: column;
@@ -416,16 +550,61 @@
       </div>
     </section>
 
-    <footer class="lp-foot">
-      <div class="wrap spread">
-        <a class="brand" style="padding: 0" href="/"><img src="/static/logo.svg" alt="" />Rachma</a>
-        <div class="row caption">
-          <a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">github.com/thisisbigmike/rachma</a>
-          <span class="addr">program 3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4</span>
+    <footer class="foot">
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-about">
+            <a class="brand" style="padding: 0" href="/"><img src="/static/logo.svg" alt="" />Rachma</a>
+            <p>A verified inference market on Solana. Agents pay per call in USDC. Providers who serve the wrong model lose their stake.</p>
+            <span class="foot-status" id="lp-status"><i></i>Checking the gateway…</span>
+          </div>
+          <nav class="foot-cols" aria-label="Footer">
+            <details class="foot-col" open>
+              <summary>Product<span class="material-symbols-outlined" aria-hidden="true">add</span></summary>
+              <ul>
+                <li><a href="/app#/market">Market</a></li>
+                <li><a href="/app#/verification">Verification</a></li>
+                <li><a href="/app#/receipts">Receipts</a></li>
+                <li><a href="/app#/playground">Playground</a></li>
+              </ul>
+            </details>
+            <details class="foot-col" open>
+              <summary>Build<span class="material-symbols-outlined" aria-hidden="true">add</span></summary>
+              <ul>
+                <li><a href="/app#/connect">Connect an agent</a></li>
+                <li><a href="/app#/console">List a model</a></li>
+                <li><a href="https://github.com/thisisbigmike/rachma/tree/main/apps/mcp" target="_blank" rel="noreferrer">MCP server</a></li>
+                <li><a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">Source code</a></li>
+              </ul>
+            </details>
+            <details class="foot-col" open>
+              <summary>Project<span class="material-symbols-outlined" aria-hidden="true">add</span></summary>
+              <ul>
+                <li><a href="#how">How it works</a></li>
+                <li><a href="#proof">Proof</a></li>
+                <li><a href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer">Demo video</a></li>
+                <li><a href="https://explorer.solana.com/address/3kHxAhhmrL6bTswaCnzBvmSDHSFqg7WDbMjDNp2og3R4?cluster=devnet" target="_blank" rel="noreferrer">Program on Explorer</a></li>
+              </ul>
+            </details>
+          </nav>
+        </div>
+        <div class="foot-legal">
+          <span>© 2026 Rachma</span>
+          <span>Solana devnet</span>
+          <span class="mono">program 3kHxAhhm…og3R4</span>
         </div>
       </div>
+      <div class="foot-mark" aria-hidden="true">Rachma</div>
     </footer>
     <script>
+      // Footer columns stay open on wide screens and fold into a list on phones.
+      const wide = matchMedia("(min-width: 901px)");
+      const cols = document.querySelectorAll(".foot-col");
+      const syncCols = () => cols.forEach((d) => (d.open = wide.matches));
+      syncCols();
+      wide.addEventListener("change", syncCols);
+      cols.forEach((d) => d.querySelector("summary").addEventListener("click", (e) => wide.matches && e.preventDefault()));
+
       // Live numbers from this gateway. The page reads fine without them.
       (async () => {
         const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -440,11 +619,15 @@
         }
         if (!stats || !cfg) {
           for (const id of ["lp-staked", "lp-calls", "lp-checks"]) document.getElementById(id).textContent = "Offline";
+          const st = document.getElementById("lp-status");
+          st.className = "foot-status off";
+          st.innerHTML = "<i></i>Gateway offline";
           return;
         }
         document.getElementById("lp-staked").textContent = `$${stats.stakedUsd.toFixed(2)}`;
         document.getElementById("lp-calls").textContent = String(stats.calls);
         document.getElementById("lp-checks").textContent = String(stats.checks);
+        document.getElementById("lp-status").innerHTML = `<i></i>${stats.active} of ${stats.providers} providers active on ${esc(cfg.cluster)}`;
         const cluster = cfg.cluster === "mainnet-beta" ? "" : `?cluster=${cfg.cluster}`;
         const onchain = (tx) => tx && !String(tx).startsWith("mem_");
         const tx = (sig) => `<a class="caption" href="https://explorer.solana.com/tx/${sig}${cluster}" target="_blank" rel="noreferrer">Explorer →</a>`;
