@@ -404,17 +404,21 @@ p {
   background: var(--brand);
 }
 .nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 .nav a {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
   border-radius: var(--r-input);
   color: var(--text-2);
+  transition: color 0.25s;
 }
 .nav a:hover {
   background: var(--hover);
@@ -424,6 +428,31 @@ p {
   background: var(--brand);
   color: var(--on-brand);
   font-weight: 500;
+}
+/* the active highlight is one crimson pill that slides between items (app.js moves it; transform only) */
+.nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--r-input);
+  background: var(--brand);
+  opacity: 0;
+  pointer-events: none;
+}
+.nav.sliding .nav-pill {
+  opacity: 1;
+}
+.nav.sliding.ready .nav-pill {
+  transition: transform 0.38s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.nav.sliding a.active,
+.nav.sliding a.active:hover {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav.sliding.ready .nav-pill {
+    transition: none;
+  }
 }
 .side-foot {
   display: flex;

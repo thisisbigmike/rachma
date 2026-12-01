@@ -281,6 +281,21 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+/** Slides the crimson highlight to the active nav item. Placed without animation the first time. */
+function moveNavPill() {
+  const nav = $("#nav");
+  const pill = $("#nav-pill");
+  const a = nav.querySelector("a.active");
+  if (!a || !a.offsetHeight) return nav.classList.remove("sliding");
+  Object.assign(pill.style, { width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px`, transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)` });
+  if (nav.classList.contains("sliding")) return nav.classList.add("ready");
+  nav.classList.add("sliding");
+  pill.getBoundingClientRect(); // commit the first position before transitions turn on
+  nav.classList.add("ready");
+}
+addEventListener("resize", moveNavPill);
+document.fonts?.ready.then(moveNavPill);
+
 // ---------- router ----------
 const routes = { market, verification, receipts, playground, connect, providers: providerView, account, console: consoleView, admin: adminView };
 const titles = { market: "Market", verification: "Verification", receipts: "Receipts", playground: "Playground", connect: "Connect agent", providers: "Provider", account: "My account", console: "Provider console", admin: "Admin" };
@@ -297,12 +312,14 @@ async function render() {
   const r = parseHash();
   setMenu(false);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.route === (r.name === "providers" ? "market" : r.name));
+  moveNavPill();
   $("#crumb").textContent = titles[r.name];
   document.title = `Rachma · ${titles[r.name].toLowerCase()}`;
   try {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
   await loadAdmin();
+  moveNavPill();
   try {
     await routes[r.name](r);
     banner(null);
