@@ -22,9 +22,8 @@
         --mark: #262626;
       }
       :root[data-theme="light"] {
-        /* light: a warm dawn. The sky warms toward a sand blush and the rim fades out instead of ending on a hard crimson edge */
-        --hz-sky: linear-gradient(to bottom, var(--canvas) 35%, #efe7df 70%, #e4cfc0 100%);
-        --hz-planet: radial-gradient(closest-side, var(--canvas) 79%, #efe3d8 85%, rgba(179, 143, 111, 0.8) 92%, rgba(146, 72, 66, 0.3) 97%, rgba(146, 72, 66, 0) 100%);
+        /* light: a plain pearl sky with no planet; the horizon is a dark-theme moment */
+        --hz-sky: var(--canvas);
         --hz-head-fade: rgba(22, 22, 22, 0.5);
         --hz-chip: rgba(22, 22, 22, 0.08);
         --mark: #e2ded6;
@@ -224,6 +223,12 @@
         transform: translateX(-50%);
         border-radius: 100%;
         background: var(--hz-planet);
+      }
+      :root[data-theme="light"] .hz-planet {
+        display: none;
+      }
+      :root[data-theme="light"] .hz-stats {
+        padding-top: 56px;
       }
       .hz-cta {
         position: relative;
