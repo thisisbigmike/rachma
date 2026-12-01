@@ -22,8 +22,9 @@
         --mark: #262626;
       }
       :root[data-theme="light"] {
-        --hz-sky: linear-gradient(to bottom, var(--canvas) 40%, #e9e2d8 78%, var(--accent) 99%);
-        --hz-planet: radial-gradient(closest-side, #ffffff 82%, var(--accent) 93%, var(--brand));
+        /* light: a warm dawn. The sky warms toward a sand blush and the rim fades out instead of ending on a hard crimson edge */
+        --hz-sky: linear-gradient(to bottom, var(--canvas) 35%, #efe7df 70%, #e4cfc0 100%);
+        --hz-planet: radial-gradient(closest-side, var(--canvas) 79%, #efe3d8 85%, rgba(179, 143, 111, 0.8) 92%, rgba(146, 72, 66, 0.3) 97%, rgba(146, 72, 66, 0) 100%);
         --hz-head-fade: rgba(22, 22, 22, 0.5);
         --hz-chip: rgba(22, 22, 22, 0.08);
         --mark: #e2ded6;
@@ -959,8 +960,8 @@
         const spawn = () => {
           const cols = Math.floor(W / CW);
           const x = () => (Math.floor(cols * 0.15) + rnd(Math.ceil(cols * 0.7) + 1)) * CW;
-          const y = () => rnd(4) * CH;
-          const a = { x: x(), y: y() }, b = { x: x(), y: y() + CH };
+          const a = { x: x(), y: rnd(2) * CH };
+          const b = { x: x(), y: a.y + CH };
           calls.push({ path: [a, { x: b.x, y: a.y }, b], turn: Math.abs(b.x - a.x), len: Math.abs(b.x - a.x) + Math.abs(b.y - a.y), d: 0, v: 150 + Math.random() * 90 });
         };
         const at = (c, d) => {
