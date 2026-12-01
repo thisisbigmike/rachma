@@ -154,6 +154,11 @@
         mask-image: radial-gradient(ellipse 80% 50% at 50% 0%, #000 70%, transparent 110%);
         pointer-events: none;
       }
+      .hz-net {
+        height: 240px;
+        -webkit-mask-image: radial-gradient(ellipse 80% 300px at 50% 0%, #000 70%, transparent 110%);
+        mask-image: radial-gradient(ellipse 80% 300px at 50% 0%, #000 70%, transparent 110%);
+      }
       .hz-grid {
         opacity: 0.8;
         background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px);
@@ -610,34 +615,46 @@
         color: var(--mark);
         user-select: none;
       }
-      .foot-mark-on {
+      /* the reveal is a window sliding right while the sand copy inside slides left by the same amount: transforms only */
+      .foot-mark-on,
+      .foot-mark-on > span {
         position: absolute;
         inset: 0;
-        color: var(--brand-ink);
-        clip-path: inset(0 calc(100% - var(--scan, 0%)) 0 0);
       }
-      .foot-mark::after {
+      .foot-mark-on {
+        overflow: hidden;
+        transform: translateX(calc(var(--scan, 0%) - 100%));
+      }
+      .foot-mark-on > span {
+        color: var(--brand-ink);
+        transform: translateX(calc(100% - var(--scan, 0%)));
+      }
+      .foot-mark-on::after {
         content: "";
         position: absolute;
         top: 0;
+        right: 0;
         bottom: 0;
-        left: var(--scan, 0%);
         width: 2px;
         background: var(--white);
         opacity: var(--scan-line, 0);
         transition: opacity 0.3s;
       }
-      .foot-mark.sweep .foot-mark-on {
-        transition: clip-path 1.6s cubic-bezier(0.6, 0, 0.3, 1);
+      .foot-mark.live .foot-mark-on,
+      .foot-mark.live .foot-mark-on > span {
+        will-change: transform;
       }
-      .foot-mark.sweep::after {
-        transition:
-          left 1.6s cubic-bezier(0.6, 0, 0.3, 1),
-          opacity 0.3s 1.4s;
+      .foot-mark.sweep .foot-mark-on,
+      .foot-mark.sweep .foot-mark-on > span {
+        transition: transform 1.6s cubic-bezier(0.6, 0, 0.3, 1);
+      }
+      .foot-mark.sweep .foot-mark-on::after {
+        transition: opacity 0.3s 1.4s;
       }
       @media (prefers-reduced-motion: reduce) {
         .foot-mark.sweep .foot-mark-on,
-        .foot-mark.sweep::after {
+        .foot-mark.sweep .foot-mark-on > span,
+        .foot-mark.sweep .foot-mark-on::after {
           transition: none;
         }
         .log-caret::after {
@@ -932,7 +949,7 @@
           <span class="foot-verified"><span class="material-symbols-outlined" aria-hidden="true">verified</span>Wordmark verified · similarity 1.00</span>
         </div>
       </div>
-      <div class="foot-mark" id="lp-mark" aria-hidden="true"><span>Rachma</span><span class="foot-mark-on">Rachma</span></div>
+      <div class="foot-mark" id="lp-mark" aria-hidden="true"><span>Rachma</span><span class="foot-mark-on"><span>Rachma</span></span></div>
     </footer>
     <script>
       // Footer columns stay open on wide screens and fold into a list on phones.
@@ -1058,12 +1075,20 @@
         const mark = document.getElementById("lp-mark");
         const line = ([cmd, out], typed = cmd, done = true) =>
           `<div class="log-line"><span class="log-cmd${done ? "" : " log-caret"}">${typed.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</span><span class="log-out">${done ? out : ""}</span></div>`;
+        let settle = 0;
         const verify = () => {
-          mark.classList.add("sweep");
+          mark.classList.add("sweep", "live");
           mark.style.setProperty("--scan-line", "1");
           mark.style.setProperty("--scan", "100%");
-          setTimeout(() => foot.classList.add("verified"), still ? 0 : 1600);
-          setTimeout(() => mark.style.setProperty("--scan-line", "0"), still ? 0 : 1500);
+          clearTimeout(settle);
+          settle = setTimeout(
+            () => {
+              foot.classList.add("verified");
+              mark.style.setProperty("--scan-line", "0");
+              mark.classList.remove("live");
+            },
+            still ? 0 : 1600,
+          );
         };
         const type = async () => {
           if (still) return (box.innerHTML = log.map((l) => line(l)).join(""));
@@ -1090,14 +1115,28 @@
           { threshold: 0.3 },
         ).observe(box);
         new IntersectionObserver(([e]) => e.isIntersecting && !foot.classList.contains("verified") && verify(), { threshold: 0.6 }).observe(mark);
-        // Hover the wordmark to run the check yourself; it settles back to verified.
-        mark.addEventListener("pointermove", (e) => {
-          const r = mark.getBoundingClientRect();
+        // Hover the wordmark to run the check yourself (one update per frame); it settles back to verified.
+        let bounds = null, px = 0, frame = 0;
+        mark.addEventListener("pointerenter", () => {
+          bounds = mark.getBoundingClientRect();
+          clearTimeout(settle);
           mark.classList.remove("sweep");
+          mark.classList.add("live");
           mark.style.setProperty("--scan-line", "1");
-          mark.style.setProperty("--scan", `${Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))}%`);
         });
-        mark.addEventListener("pointerleave", verify);
+        mark.addEventListener("pointermove", (e) => {
+          px = e.clientX;
+          frame ||= requestAnimationFrame(() => {
+            frame = 0;
+            if (bounds) mark.style.setProperty("--scan", `${Math.round(Math.max(0, Math.min(100, ((px - bounds.left) / bounds.width) * 100)))}%`);
+          });
+        });
+        mark.addEventListener("pointerleave", () => {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          bounds = null;
+          verify();
+        });
       })();
 
       // Live numbers from this gateway. The page reads fine without them.

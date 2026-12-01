@@ -281,20 +281,26 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-/** Slides the crimson highlight to the active nav item. Placed without animation the first time. */
+/** Slides the crimson highlight to the active nav item. Writes only when the target changed; placed without animation the first time. */
+const navPill = { el: $("#nav-pill"), at: "" };
 function moveNavPill() {
   const nav = $("#nav");
-  const pill = $("#nav-pill");
   const a = nav.querySelector("a.active");
-  if (!a || !a.offsetHeight) return nav.classList.remove("sliding");
-  Object.assign(pill.style, { width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px`, transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)` });
-  if (nav.classList.contains("sliding")) return nav.classList.add("ready");
+  if (!a || !a.offsetHeight) {
+    navPill.at = "";
+    return nav.classList.remove("sliding", "ready");
+  }
+  const at = `${a.offsetLeft},${a.offsetTop},${a.offsetWidth},${a.offsetHeight}`;
+  if (at === navPill.at) return;
+  navPill.at = at;
+  Object.assign(navPill.el.style, { width: `${a.offsetWidth}px`, height: `${a.offsetHeight}px`, transform: `translate(${a.offsetLeft}px, ${a.offsetTop}px)` });
+  if (nav.classList.contains("ready")) return;
   nav.classList.add("sliding");
-  pill.getBoundingClientRect(); // commit the first position before transitions turn on
+  navPill.el.getBoundingClientRect(); // commit the first position before the transition turns on
   nav.classList.add("ready");
 }
-addEventListener("resize", moveNavPill);
-document.fonts?.ready.then(moveNavPill);
+// The nav changes size only when the Admin link shows or hides or the layout switches: re-place then.
+new ResizeObserver(moveNavPill).observe($("#nav"));
 
 // ---------- router ----------
 const routes = { market, verification, receipts, playground, connect, providers: providerView, account, console: consoleView, admin: adminView };
@@ -319,7 +325,6 @@ async function render() {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
   await loadAdmin();
-  moveNavPill();
   try {
     await routes[r.name](r);
     banner(null);

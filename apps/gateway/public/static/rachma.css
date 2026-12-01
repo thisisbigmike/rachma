@@ -1,6 +1,18 @@
 /* Rachma on the Crimson Depth design system: deep crimson and warm sand, on obsidian (dark theme)
    or soft pearl (light theme). Colour arrives in large solid blocks; status is a filled pill with a word.
-   The theme is set on <html data-theme> by theme.js before first paint. */
+   The theme is set on <html data-theme> by theme.js before first paint.
+
+   Motion rules, for every transition and animation on the site (landing page included):
+   - Animate transform and opacity only, so the compositor does the work. Never animate layout
+     (top, left, width, height, margin) or clip-path, filter, box-shadow; never transition `all` or `*`.
+     A short colour fade on one small control (a hover, a nav label) is fine.
+   - Move one element (a pill, a layer, a snapshot), not many at once.
+   - Pointer- or scroll-driven motion updates at most once per frame (requestAnimationFrame) and
+     writes only when a value changed. Set will-change only while something moves.
+   - Loops (canvas, timers) run only while on screen and in a visible tab, over the smallest area
+     the effect needs.
+   - prefers-reduced-motion gets the end state with no movement.
+   - No animation libraries or extra requests: CSS, the Web Animations API, View Transitions. */
 :root {
   color-scheme: dark;
   /* palette */
@@ -526,14 +538,14 @@ p {
   height: 12px;
   border-radius: 50%;
   background: var(--muted);
-  transition: left 0.12s;
+  transition: transform 0.12s;
 }
 .toggle.on span {
   background: var(--brand);
   border-color: var(--brand);
 }
 .toggle.on span::after {
-  left: 14px;
+  transform: translateX(12px);
   background: var(--on-brand);
 }
 .view {
