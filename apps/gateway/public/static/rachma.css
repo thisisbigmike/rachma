@@ -1,5 +1,6 @@
-/* Rachma on the Crimson Depth design system, dark theme: deep crimson and warm sand on obsidian,
-   soft pearl type. Colour arrives in large solid blocks; status is a filled pill with a word. */
+/* Rachma on the Crimson Depth design system: deep crimson and warm sand, on obsidian (dark theme)
+   or soft pearl (light theme). Colour arrives in large solid blocks; status is a filled pill with a word.
+   The theme is set on <html data-theme> by theme.js before first paint. */
 :root {
   color-scheme: dark;
   /* palette */
@@ -29,12 +30,45 @@
   --ok: var(--sand);
   --pending: #a8a49d;
   --bad: var(--crimson);
+  --inverse-muted: #5c5955; /* secondary text on surface-inverse */
+  --inverse-hover: #ffffff;
+  --scroll: #333333;
+  --scroll-hover: #444444;
+  --scrim: rgba(0, 0, 0, 0.75);
+  --scrim-strong: rgba(0, 0, 0, 0.8);
+  --spin-track: rgba(255, 255, 255, 0.2);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: var(--font); /* one family; data uses tabular figures */
   --code: "JetBrains Mono", ui-monospace, monospace; /* code samples only */
   --r-card: 16px; /* radius-md */
   --r-input: 8px; /* radius-sm */
   --r-panel: 24px; /* radius-lg */
+}
+/* light theme: pearl ground, white cards, obsidian ink; brand text and focus turn crimson */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: var(--pearl);
+  --chrome: var(--pearl);
+  --card: #ffffff;
+  --hover: #e8e6e0;
+  --line: #ddd9d1;
+  --line-strong: rgba(22, 22, 22, 0.28);
+  --text: var(--obsidian);
+  --text-2: #5c5955;
+  --muted: #6b6762;
+  --white: var(--obsidian);
+  --black: var(--pearl);
+  --brand-hover: #5c0010;
+  --brand-ink: var(--crimson);
+  --focus: var(--crimson);
+  --pending: #6b6762;
+  --inverse-muted: #a8a49d;
+  --inverse-hover: #000000;
+  --scroll: #cfcbc3;
+  --scroll-hover: #b5b1a9;
+  --scrim: rgba(22, 22, 22, 0.45);
+  --scrim-strong: rgba(22, 22, 22, 0.55);
+  --spin-track: rgba(22, 22, 22, 0.2);
 }
 * {
   box-sizing: border-box;
@@ -153,7 +187,7 @@ p {
   color: var(--black);
 }
 .btn-inverse:hover {
-  background: #ffffff;
+  background: var(--inverse-hover);
 }
 .btn-quiet {
   background: var(--card);
@@ -181,6 +215,12 @@ p {
 }
 .icon-btn .material-symbols-outlined {
   font-size: 16px;
+}
+.theme-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
 }
 
 /* status pills: the only colour in the system */
@@ -535,7 +575,7 @@ p {
   color: var(--black);
 }
 .stat:nth-child(3) .caption {
-  color: #5c5955;
+  color: var(--inverse-muted);
 }
 .grid-3 {
   display: grid;
@@ -816,7 +856,7 @@ p {
 /* scrollbars: thin, on the surface colours */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #333333 transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 ::-webkit-scrollbar {
   width: 10px;
@@ -826,13 +866,13 @@ p {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #333333;
+  background: var(--scroll);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #444444;
+  background-color: var(--scroll-hover);
 }
 
 /* number fields: no native spinners; .num-field adds chevron steppers */
@@ -1061,7 +1101,7 @@ button.toggle {
   position: fixed;
   inset: 0;
   z-index: 25;
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--scrim);
 }
 .drawer {
   z-index: 30;
@@ -1093,7 +1133,7 @@ button.toggle {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--scrim-strong);
 }
 .modal-card {
   width: min(440px, 100%);
@@ -1169,7 +1209,7 @@ button.toggle {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid var(--spin-track);
   border-top-color: var(--white);
   animation: spin 0.8s linear infinite;
   flex: none;

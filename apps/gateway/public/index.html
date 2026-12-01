@@ -11,7 +11,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,300,0,0&display=block" rel="stylesheet" />
     <link rel="stylesheet" href="/static/rachma.css" />
+    <script src="/static/theme.js"></script>
     <style>
+      /* landing-only tokens, per theme */
+      :root {
+        --hz-sky: linear-gradient(to bottom, var(--canvas) 30%, var(--brand) 78%, var(--accent) 99%);
+        --hz-planet: radial-gradient(closest-side, var(--canvas) 82%, var(--accent) 95%, var(--pearl));
+        --hz-head-fade: rgba(242, 241, 237, 0.4);
+        --hz-chip: rgba(242, 241, 237, 0.06);
+        --mark: #262626;
+      }
+      :root[data-theme="light"] {
+        --hz-sky: linear-gradient(to bottom, var(--canvas) 40%, #e9e2d8 78%, var(--accent) 99%);
+        --hz-planet: radial-gradient(closest-side, #ffffff 82%, var(--accent) 93%, var(--brand));
+        --hz-head-fade: rgba(22, 22, 22, 0.5);
+        --hz-chip: rgba(22, 22, 22, 0.08);
+        --mark: #e2ded6;
+      }
       .wrap {
         max-width: 1160px;
         margin: 0 auto;
@@ -99,7 +115,7 @@
         color: rgba(22, 22, 22, 0.82);
       }
       .blk-inverse p {
-        color: #5c5955;
+        color: var(--inverse-muted);
       }
       .blk-raised p {
         color: var(--text-2);
@@ -115,7 +131,7 @@
         padding-top: 96px;
         text-align: center;
         border-radius: 0 0 var(--r-panel) var(--r-panel);
-        background: linear-gradient(to bottom, var(--canvas) 30%, var(--brand) 78%, var(--accent) 99%);
+        background: var(--hz-sky);
       }
       .hz-grid,
       .hz-net {
@@ -145,9 +161,9 @@
         align-items: center;
         gap: 10px;
         padding: 8px 14px 8px 20px;
-        border: 2px solid rgba(242, 241, 237, 0.06);
+        border: 2px solid var(--hz-chip);
         border-radius: 24px;
-        background: rgba(242, 241, 237, 0.03);
+        background: transparent;
         font-size: 13px;
         line-height: 20px;
         letter-spacing: 0.02em;
@@ -175,14 +191,14 @@
         font-weight: 600;
         letter-spacing: -0.045em;
         text-wrap: balance;
-        background: linear-gradient(to bottom right, var(--pearl) 30%, rgba(242, 241, 237, 0.4));
+        background: linear-gradient(to bottom right, var(--text) 30%, var(--hz-head-fade));
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
       }
       .hz-copy h1 em {
         font-style: normal;
-        color: var(--accent);
+        color: var(--brand-ink);
       }
       .hz-copy p {
         max-width: 640px;
@@ -206,7 +222,7 @@
         height: 750px;
         transform: translateX(-50%);
         border-radius: 100%;
-        background: radial-gradient(closest-side, var(--canvas) 82%, var(--accent) 95%, var(--pearl));
+        background: var(--hz-planet);
       }
       .hz-cta {
         position: relative;
@@ -287,7 +303,7 @@
       }
       .k-agent {
         border-radius: 50%;
-        background: var(--pearl);
+        background: var(--text);
       }
       .k-cell {
         border-radius: 2px;
@@ -505,7 +521,7 @@
         margin-bottom: 16px;
       }
       .foot-agent-head a {
-        color: var(--accent);
+        color: var(--brand-ink);
       }
       .foot-log {
         display: flex;
@@ -531,7 +547,7 @@
         color: var(--muted);
       }
       .log-out {
-        color: var(--accent);
+        color: var(--brand-ink);
         text-align: right;
       }
       .log-caret::after {
@@ -541,7 +557,7 @@
         height: 14px;
         margin-left: 2px;
         vertical-align: -2px;
-        background: var(--accent);
+        background: var(--brand-ink);
         animation: caret 1s steps(1) infinite;
       }
       @keyframes caret {
@@ -553,7 +569,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: var(--accent);
+        color: var(--brand-ink);
         opacity: 0;
         transition: opacity 0.4s;
       }
@@ -575,13 +591,13 @@
         letter-spacing: -0.055em;
         text-align: center;
         white-space: nowrap;
-        color: #262626;
+        color: var(--mark);
         user-select: none;
       }
       .foot-mark-on {
         position: absolute;
         inset: 0;
-        color: var(--accent);
+        color: var(--brand-ink);
         clip-path: inset(0 calc(100% - var(--scan, 0%)) 0 0);
       }
       .foot-mark::after {
@@ -725,6 +741,7 @@
           <a href="https://github.com/thisisbigmike/rachma" target="_blank" rel="noreferrer">GitHub</a>
         </nav>
         <div class="row">
+          <button type="button" class="btn theme-btn" data-theme-toggle aria-label="Switch theme"><span class="material-symbols-outlined" aria-hidden="true">light_mode</span></button>
           <a class="btn hide-sm" href="https://youtu.be/xz3DBQS6nSg" target="_blank" rel="noreferrer"><span class="material-symbols-outlined" aria-hidden="true">play_circle</span>Watch the demo</a>
           <a class="btn" id="lp-account" href="/app#/account?signin=1"><span class="material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>Sign in</a>
         </div>
@@ -917,8 +934,17 @@
         const hero = document.getElementById("hz");
         const canvas = document.getElementById("hz-net");
         const ctx = canvas.getContext("2d");
-        const CW = 96, CH = 80, PEARL = "#f2f1ed", SAND = "#b38f6f", CRIMSON = "#710014";
+        const CW = 96, CH = 80;
         const calls = [], cells = [];
+        // colours come from the theme tokens: calls in ink, answers in sand, slashes in crimson
+        let INK, SAND, CRIMSON, LIGHT;
+        const colours = () => {
+          const css = getComputedStyle(document.documentElement);
+          [INK, SAND, CRIMSON] = ["--text", "--accent", "--brand"].map((n) => css.getPropertyValue(n).trim());
+          LIGHT = document.documentElement.dataset.theme === "light";
+        };
+        colours();
+        addEventListener("rachma-theme", () => (colours(), draw()));
         const rnd = (n) => Math.floor(Math.random() * n);
         let W = 0, H = 0, dpr = 1, running = false, last = 0, clock = 0, spawnIn = 0, nextSlash = 7;
         const layout = () => {
@@ -951,7 +977,7 @@
             ctx.fillRect(c.x + 1, c.y + 1, CW - 1, CH - 1);
           }
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = ctx.fillStyle = PEARL;
+          ctx.strokeStyle = ctx.fillStyle = INK;
           for (const c of calls) {
             const d0 = Math.max(0, c.d - 36);
             const pts = [at(c, d0), ...(d0 < c.turn && c.d > c.turn ? [c.path[1]] : []), at(c, c.d)];
@@ -986,7 +1012,7 @@
             const slash = clock > nextSlash;
             if (slash) nextSlash = clock + 9 + Math.random() * 6;
             const b = c.path[2];
-            cells.push({ x: Math.max(0, b.x - CW * rnd(2)), y: b.y - CH, age: 0, color: slash ? CRIMSON : SAND, alpha: slash ? 0.7 : 0.3, life: slash ? 1.8 : 1.1 });
+            cells.push({ x: Math.max(0, b.x - CW * rnd(2)), y: b.y - CH, age: 0, color: slash ? CRIMSON : SAND, alpha: slash ? 0.7 : LIGHT ? 0.5 : 0.3, life: slash ? 1.8 : 1.1 });
           }
           for (let i = cells.length - 1; i >= 0; i--) if ((cells[i].age += dt / cells[i].life) >= 1) cells.splice(i, 1);
           draw();
