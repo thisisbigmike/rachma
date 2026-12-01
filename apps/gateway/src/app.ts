@@ -58,7 +58,7 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
 
   // ---------- accounts (Sign-In With Solana) ----------
   const cluster = /devnet/.test(config.chain.rpcUrl) ? "devnet" : /testnet/.test(config.chain.rpcUrl) ? "testnet" : "mainnet-beta";
-  const accounts = createAccounts(openDb(), registry, cluster);
+  const accounts = createAccounts(openDb(), registry, cluster, config.admin);
   // Mounted before the paywall so it sees the settled payment on the way out.
   app.use("/v1/chat/completions", accounts.recordCalls);
   app.use("/v1/providers/:id/chat/completions", accounts.recordCalls);
@@ -239,7 +239,21 @@ export async function createApp({ registry, receipts, verifier, chain }: Deps) {
 
   // ---------- verification ----------
   app.get("/v1/checks", (c) => c.json({ checks: verifier.results.slice(-50).reverse() }));
-  // Demo / ops: trigger checks now. Lock this down (or remove) before mainnet.
+  // ---------- admin (behind the guard in accounts.ts: admin wallet, ADMIN_TOKEN, or local-only) ----------
+  app.get("/admin/overview", (c) =>
+    c.json({
+      accounts: accounts.summary(),
+      gateway: {
+        chain: chain.mode,
+        cluster,
+        programId: config.chain.programId || null,
+        publicUrl: config.publicUrl,
+        x402: config.x402,
+        verify: config.verify,
+        receipts: config.receipts,
+      },
+    }),
+  );
   app.post("/admin/verify", async (c) => c.json({ results: await verifier.sweep() }));
   app.post("/admin/verify/:id", async (c) => {
     const p = registry.get(c.req.param("id"));

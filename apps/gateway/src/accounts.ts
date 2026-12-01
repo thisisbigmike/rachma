@@ -8,11 +8,17 @@
  *   GET  /v1/me, PATCH /v1/me                               → profile, plus the provider this wallet runs, if any
  *   GET  /v1/me/calls                                        → calls made while signed in, with spend
  *   GET|POST|DELETE /v1/me/chats                            → saved Playground history
- *   GET|POST /v1/me/applications, GET /admin/applications   → requests to list a model
+ *   GET|POST /v1/me/applications                             → requests to list a model
+ *
+ * Admin (every /admin/* route sits behind the same guard, see adminVia):
+ *   GET  /admin/me                                           → how this request is admitted
+ *   GET  /admin/users, GET /admin/calls                      → accounts and the calls made while signed in
+ *   GET  /admin/applications, POST /admin/applications/:id   → listing requests and their review status
  *
  * No passwords: the wallet signs a one-time message and the gateway checks the ed25519 signature.
  */
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { IncomingMessage } from "node:http";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { DatabaseSync } from "node:sqlite";
@@ -23,6 +29,7 @@ const COOKIE = "rachma_session";
 const SESSION_DAYS = 7;
 const NONCE_MS = 5 * 60_000;
 const ROLES = ["builder", "provider", "observer"] as const;
+const REVIEW = ["submitted", "approved", "rejected"] as const;
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const isWallet = (s: unknown): s is string => typeof s === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
@@ -34,7 +41,12 @@ interface UserRow {
   created_at: number;
 }
 
-export function createAccounts(db: DatabaseSync, registry: Registry, cluster: string) {
+export interface AdminConfig {
+  wallets: string[];
+  token: string;
+}
+
+export function createAccounts(db: DatabaseSync, registry: Registry, cluster: string, admin: AdminConfig) {
   const q = {
     putNonce: db.prepare("INSERT INTO nonces (nonce, wallet, message, expires_at) VALUES (?, ?, ?, ?)"),
     takeNonce: db.prepare("DELETE FROM nonces WHERE nonce = ? RETURNING wallet, message, expires_at"),
@@ -59,6 +71,16 @@ export function createAccounts(db: DatabaseSync, registry: Registry, cluster: st
     ),
     listApps: db.prepare("SELECT * FROM applications WHERE wallet = ? ORDER BY id DESC"),
     allApps: db.prepare("SELECT * FROM applications ORDER BY id DESC LIMIT 100"),
+    reviewApp: db.prepare("UPDATE applications SET status = ? WHERE id = ? RETURNING *"),
+    appCounts: db.prepare("SELECT status, COUNT(*) AS n FROM applications GROUP BY status"),
+    allUsers: db.prepare(
+      `SELECT u.wallet, u.name, u.role, u.created_at, COUNT(c.receipt_id) AS calls,
+        COALESCE(SUM(c.price_micro_usd), 0) AS spent, MAX(c.created_at) AS last_call
+       FROM users u LEFT JOIN calls c ON c.wallet = u.wallet GROUP BY u.wallet ORDER BY u.created_at DESC LIMIT 200`,
+    ),
+    allCalls: db.prepare("SELECT c.*, u.name FROM calls c LEFT JOIN users u ON u.wallet = c.wallet ORDER BY c.created_at DESC LIMIT 100"),
+    callTotals: db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(price_micro_usd), 0) AS spent, COUNT(payment_tx) AS paid, COUNT(DISTINCT wallet) AS wallets FROM calls"),
+    liveSessions: db.prepare("SELECT COUNT(DISTINCT wallet) AS n FROM sessions WHERE expires_at > ?"),
   };
 
   /** The signed-in wallet for this request, or null. */
@@ -68,6 +90,25 @@ export function createAccounts(db: DatabaseSync, registry: Registry, cluster: st
     const row = q.getSession.get(sha(token)) as { wallet: string; expires_at: number } | undefined;
     return row && row.expires_at > Date.now() ? row.wallet : null;
   }
+
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  const isLoopback = (c: Context) => {
+    const ip = (c.env as { incoming?: IncomingMessage } | undefined)?.incoming?.socket?.remoteAddress ?? "";
+    return ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+  };
+  /** How this request may use /admin/*: an admin wallet, the admin token, or (with neither configured) a local request. */
+  function adminVia(c: Context): "wallet" | "token" | "local" | null {
+    const wallet = walletOf(c);
+    if (wallet && admin.wallets.includes(wallet)) return "wallet";
+    const bearer = /^Bearer (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1];
+    if (admin.token && bearer && timingSafeEqual(digest(bearer), digest(admin.token))) return "token";
+    if (!admin.wallets.length && !admin.token && isLoopback(c)) return "local";
+    return null;
+  }
+  const adminGuard: MiddlewareHandler = async (c, next) => {
+    if (adminVia(c)) return next();
+    return c.json({ error: "admins only: sign in with a wallet listed in ADMIN_WALLETS, or send Authorization: Bearer <ADMIN_TOKEN>" }, 403);
+  };
 
   const providerOf = (wallet: string) => registry.list().find((p) => p.signer === wallet || p.payTo === wallet) ?? null;
   const userOf = (wallet: string) => (q.getUser.get(wallet) as UserRow | undefined) ?? null;
@@ -93,6 +134,9 @@ export function createAccounts(db: DatabaseSync, registry: Registry, cluster: st
   };
 
   function routes(app: Hono) {
+    // Every admin route, here and in app.ts, is registered after this guard.
+    app.use("/admin/*", adminGuard);
+
     app.post("/v1/auth/nonce", async (c) => {
       const { wallet } = await c.req.json<{ wallet?: string }>().catch(() => ({ wallet: undefined }));
       if (!isWallet(wallet)) return c.json({ error: "a Solana wallet address is required" }, 400);
@@ -228,9 +272,31 @@ export function createAccounts(db: DatabaseSync, registry: Registry, cluster: st
       q.putApp.run(wallet, name, model, price, endpoint, contact, Date.now());
       return c.json({ applications: q.listApps.all(wallet) });
     });
-    // Operator view. Lock /admin/* down before mainnet, like the other admin routes.
+    app.get("/admin/me", (c) =>
+      c.json({ admin: true, via: adminVia(c), wallet: walletOf(c), configured: { wallets: admin.wallets.length, token: Boolean(admin.token) } }),
+    );
+    app.get("/admin/users", (c) => c.json({ users: q.allUsers.all() }));
+    app.get("/admin/calls", (c) => c.json({ calls: q.allCalls.all() }));
     app.get("/admin/applications", (c) => c.json({ applications: q.allApps.all() }));
+    app.post("/admin/applications/:id", async (c) => {
+      const { status } = await c.req.json<{ status?: string }>().catch(() => ({ status: undefined }));
+      if (!REVIEW.includes(status as (typeof REVIEW)[number])) return c.json({ error: `status must be one of ${REVIEW.join(", ")}` }, 400);
+      const row = q.reviewApp.get(status as string, Number(c.req.param("id")));
+      return row ? c.json({ application: row }) : c.json({ error: "request not found" }, 404);
+    });
   }
 
-  return { walletOf, recordCalls, routes, users: () => (q.countUsers.get() as { n: number }).n };
+  /** Account numbers for the admin overview. */
+  function summary() {
+    const t = q.callTotals.get() as { n: number; spent: number; paid: number; wallets: number };
+    const apps = Object.fromEntries((q.appCounts.all() as { status: string; n: number }[]).map((r) => [r.status, r.n]));
+    return {
+      users: (q.countUsers.get() as { n: number }).n,
+      signedIn: (q.liveSessions.get(Date.now()) as { n: number }).n,
+      calls: { total: t.n, spentMicroUsd: t.spent, paidOnChain: t.paid, wallets: t.wallets },
+      applications: { submitted: apps.submitted ?? 0, approved: apps.approved ?? 0, rejected: apps.rejected ?? 0 },
+    };
+  }
+
+  return { walletOf, recordCalls, routes, summary, users: () => (q.countUsers.get() as { n: number }).n };
 }

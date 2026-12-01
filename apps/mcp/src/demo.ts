@@ -10,6 +10,8 @@
 import { RachmaClient } from "@rachma/client";
 
 const BASE = process.env.RACHMA_GATEWAY_URL ?? "http://localhost:8402";
+// /admin/* takes ADMIN_TOKEN when the gateway sets one; a local gateway without one lets this machine in.
+const ADMIN: Record<string, string> = process.env.ADMIN_TOKEN ? { authorization: `Bearer ${process.env.ADMIN_TOKEN}` } : {};
 const BUDGET_USD = Number(process.env.DEMO_BUDGET_USD ?? 0.02);
 const MODEL = "llama-3.3-70b";
 
@@ -25,7 +27,7 @@ step(`Agent online · wallet: ${c.wallet ?? "none (free local mode)"} · budget 
 await table();
 
 step("Verifier spot-checks every provider (canary prompts vs reference model)");
-const sweep = (await (await fetch(`${BASE}/admin/verify`, { method: "POST" })).json()) as {
+const sweep = (await (await fetch(`${BASE}/admin/verify`, { method: "POST", headers: ADMIN })).json()) as {
   results: { providerId: string; passed: boolean; similarity: number | null; slashedUsd: number; chainTx: string | null }[];
 };
 for (const r of sweep.results)
@@ -58,7 +60,7 @@ for (let i = 0; spent < BUDGET_USD; i++) {
 console.log(`  spent $${spent.toFixed(4)} of $${BUDGET_USD}`);
 
 step("Receipts → Merkle root → posted on-chain (post_receipts)");
-await fetch(`${BASE}/admin/flush`, { method: "POST" });
+await fetch(`${BASE}/admin/flush`, { method: "POST", headers: ADMIN });
 const proof = await c.receipt(lastReceipt);
 console.log(`  receipt   ${lastReceipt}`);
 console.log(`  signature ${proof.signatureValid ? "valid" : "INVALID"} (signer ${proof.receipt.signer})`);

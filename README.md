@@ -46,7 +46,7 @@ The devnet transactions linked above carry their own on-chain timestamps.
 ```
 apps/gateway        Hono gateway: OpenAI-compatible API, x402 paywall, router, receipts, verifier, web app (landing at /, app at /app)
 apps/mcp            MCP server (agents use Rachma as tools) + scripted demo for the pitch video
-packages/shared     receipts, Merkle tree, reputation, similarity — shared by gateway and clients
+packages/shared     receipts, Merkle tree, reputation, similarity, shared by gateway and clients
 packages/client     RachmaClient: discover, route, pay (x402), check receipts
 programs/rachma     Anchor program: config, provider registry, stake vault, receipt roots, checks + slashing
 ```
@@ -56,7 +56,7 @@ programs/rachma     Anchor program: config, provider registry, stake vault, rece
 ```bash
 pnpm install
 cp .env.example .env
-pnpm dev          # gateway on http://localhost:8402 — landing page at /, the app at /app
+pnpm dev          # gateway on http://localhost:8402, landing page at /, the app at /app
 pnpm demo         # in a second terminal: the full agent story
 ```
 
@@ -92,9 +92,19 @@ curl -X POST localhost:8402/v1/chat/completions -H 'content-type: application/js
 | GET | `/v1/receipts/:id` | receipt, signature check, Merkle proof, batch tx |
 | POST | `/v1/receipts/verify` | verify any receipt (and proof against a root) |
 | GET | `/v1/checks` | spot-check history |
-| POST | `/admin/verify`, `/admin/flush` | demo controls: run checks now, post batches now |
+| POST | `/admin/verify`, `/admin/verify/:id`, `/admin/flush` | admin: run checks now, post batches now |
+| GET | `/admin/overview`, `/admin/users`, `/admin/calls`, `/admin/applications` | admin: accounts, calls, listing requests |
+| POST | `/admin/applications/:id` | admin: approve or reject a listing request |
 
 Responses carry `rachma.receipt`, plus `X-Rachma-Receipt-Id` and `X-Rachma-Provider` headers.
+
+### Admin
+
+The Admin page (`/app#/admin`) runs spot-checks, posts receipt batches, reviews listing requests and lists accounts and calls. Every `/admin/*` route lets in:
+
+- a wallet listed in `ADMIN_WALLETS` (comma-separated), after Sign-In With Solana;
+- a request with `Authorization: Bearer <ADMIN_TOKEN>`, for scripts such as `pnpm demo`;
+- with neither set, requests from this computer only. A fresh deploy is locked until you set one.
 
 ## MCP (agents)
 
@@ -164,7 +174,7 @@ Set `enabled: true` in `apps/gateway/providers.json` for `openrouter-llama`, `gr
 - In this MVP, the gateway holds the providers' signing keys (`keys/<id>.json`). In production, each provider runs its own node, signs its own receipts and holds its own key.
 - Canaries go straight to the provider adapter. In production they must go through the provider's public endpoint and be indistinguishable from real traffic.
 - Output similarity is a heuristic. Stronger options are logprob fingerprints, TEE attestations (for example via the Solana Attestation Service) and zk proofs for small models.
-- State (receipts, checks) is held in memory. Add a database before mainnet, and lock down `/admin/*`.
+- State (receipts, checks) is held in memory. Add a database before mainnet. Accounts, calls and listing requests are already in SQLite.
 - Payments go straight to the provider. Escrow-until-receipt is the next step.
 
 ## Roadmap

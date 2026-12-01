@@ -45,6 +45,17 @@ export const config = {
   /** Accounts database (SQLite). ":memory:" for throwaway runs. */
   dbPath: env("RACHMA_DB_PATH") === ":memory:" ? ":memory:" : fromGateway(env("RACHMA_DB_PATH", "data/rachma.db")),
   publicUrl: env("PUBLIC_URL", `http://localhost:${num("PORT", 8402)}`),
+  /**
+   * Who may use /admin/*: wallets signed in with Sign-In With Solana, and/or a bearer token for scripts.
+   * With neither set, only requests from this machine get in, so a fresh deploy is locked.
+   */
+  admin: {
+    wallets: env("ADMIN_WALLETS")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    token: env("ADMIN_TOKEN"),
+  },
   x402: {
     enabled: bool("X402_ENABLED", false),
     network: env("X402_NETWORK", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1") as `${string}:${string}`,

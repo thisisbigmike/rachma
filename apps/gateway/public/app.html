@@ -26,6 +26,7 @@
             <div class="nav-sep"></div>
             <a href="#/account" data-route="account"><span class="material-symbols-outlined" aria-hidden="true">account_circle</span>My account</a>
             <a href="#/console" data-route="console"><span class="material-symbols-outlined" aria-hidden="true">dns</span>Provider console</a>
+            <a href="#/admin" data-route="admin" id="nav-admin" hidden><span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>Admin</a>
           </nav>
         </div>
         <div class="side-foot">
@@ -44,7 +45,7 @@
           <div class="topbar-right">
             <span class="pill hide-sm" id="chain-pill"><i></i>…</span>
             <span class="pill hide-sm" id="pay-pill"><i></i>…</span>
-            <button type="button" class="toggle" id="operator" role="switch" aria-checked="false" data-tip="Run checks, post batches" data-tip-pos="below">Operator<span></span></button>
+            <button type="button" class="toggle" id="operator" hidden role="switch" aria-checked="false" data-tip="Run checks, post batches" data-tip-pos="below">Operator<span></span></button>
             <button type="button" class="btn theme-btn" data-tip="Theme" data-tip-pos="below" data-theme-toggle aria-label="Switch theme"><span class="material-symbols-outlined" aria-hidden="true">light_mode</span></button>
             <div class="acct" id="account"></div>
           </div>

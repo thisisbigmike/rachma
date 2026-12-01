@@ -23,7 +23,7 @@ const api = {
   },
 };
 
-const app = { config: null, health: null, providers: [], update: null, timer: null, me: null };
+const app = { config: null, health: null, providers: [], update: null, timer: null, me: null, admin: null };
 
 // ---------- formatting ----------
 const esc = (s) =>
@@ -177,19 +177,49 @@ async function loadShell() {
   $("#pay-pill").outerHTML = wide(c.x402.enabled ? pill("ok", "Pays in USDC (x402)") : pill("pending", "Free local mode"));
 }
 
+// Operator mode shows the run-checks and post-batches buttons on Verification and Receipts. Admins only.
 const operator = $("#operator");
-function setOperator(on) {
+function setOperator(on, remember = true) {
   document.body.classList.toggle("operator", on);
   operator.classList.toggle("on", on);
   operator.setAttribute("aria-checked", String(on));
+  if (!remember) return;
   try {
     localStorage.setItem("rachma.operator", on ? "1" : "0");
   } catch {}
 }
 operator.addEventListener("click", () => setOperator(!document.body.classList.contains("operator")));
-try {
-  setOperator(localStorage.getItem("rachma.operator") === "1");
-} catch {}
+
+/** Whether this browser may use /admin/*: { via, wallet, configured } from the gateway, or null. Drives the Admin link and Operator switch. */
+async function loadAdmin() {
+  const r = await fetch("/admin/me").catch(() => null);
+  app.admin = r?.ok ? await r.json() : null;
+  $("#nav-admin").hidden = !app.admin;
+  operator.hidden = !app.admin;
+  let stored = false;
+  try {
+    stored = localStorage.getItem("rachma.operator") === "1";
+  } catch {}
+  setOperator(Boolean(app.admin) && stored, false);
+}
+
+/** A confirm dialog in the app's own style. Resolves true when confirmed. */
+function confirmDialog(title, body, ok) {
+  return new Promise((resolve) => {
+    const box = $("#modal");
+    const done = (v) => {
+      box.innerHTML = "";
+      resolve(v);
+    };
+    box.innerHTML = `<div class="modal" id="modal-bg"><div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="cf-title" aria-describedby="cf-body">
+      <h2 class="section-title" id="cf-title">${esc(title)}</h2><p class="secondary" id="cf-body">${body}</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="cf-no">Cancel</button><button class="btn btn-primary" id="cf-yes">${esc(ok)}</button></div></div></div>`;
+    $("#cf-no").addEventListener("click", () => done(false));
+    $("#cf-yes").addEventListener("click", () => done(true));
+    $("#modal-bg").addEventListener("click", (e) => e.target.id === "modal-bg" && done(false));
+    $("#cf-yes").focus();
+  });
+}
 
 /** Mobile menu: slides over the page with a backdrop; the backdrop or Esc closes it. */
 function setMenu(open) {
@@ -252,8 +282,8 @@ document.addEventListener("click", async (e) => {
 });
 
 // ---------- router ----------
-const routes = { market, verification, receipts, playground, connect, providers: providerView, account, console: consoleView };
-const titles = { market: "Market", verification: "Verification", receipts: "Receipts", playground: "Playground", connect: "Connect agent", providers: "Provider", account: "My account", console: "Provider console" };
+const routes = { market, verification, receipts, playground, connect, providers: providerView, account, console: consoleView, admin: adminView };
+const titles = { market: "Market", verification: "Verification", receipts: "Receipts", playground: "Playground", connect: "Connect agent", providers: "Provider", account: "My account", console: "Provider console", admin: "Admin" };
 
 function parseHash() {
   const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
@@ -272,6 +302,7 @@ async function render() {
   try {
     app.providers = (await api.get("/v1/providers")).providers;
   } catch {}
+  await loadAdmin();
   try {
     await routes[r.name](r);
     banner(null);
@@ -1163,13 +1194,11 @@ async function consoleView() {
       <p class="caption">Minimum stake on ${esc(app.config.cluster)}: ${usd(app.config.staking.minStakeUsd ?? 0)}. A failed spot-check slashes ${(app.config.staking.slashBps ?? 0) / 100}% of it.</p>
     </section>
     <section class="stack-sm"><h2 class="section-title">Your requests</h2><div id="ap-list"></div></section>
-    <section class="stack-sm op-only" style="display:flex"><h2 class="section-title">All requests (operator)</h2><div id="ap-all"></div></section>
   </div>`;
-  const appRow = (a, withWallet) => `<div class="spread" style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="cell-name"><span><b>${esc(a.name)}</b> · <span class="mono">${esc(a.model)}</span> · ${price(a.price_usd)} a call</span><span class="caption">${esc(a.endpoint)} · ${esc(a.contact)}${withWallet ? ` · ${esc(short(a.wallet, 4, 4))}` : ""}</span></div><div class="row">${pill("pending", "Submitted")}<span class="caption">${ago(a.created_at)}</span></div></div>`;
+  const appRow = (a) => `<div class="spread app-row"><div class="cell-name"><span><b>${esc(a.name)}</b> · <span class="mono">${esc(a.model)}</span> · ${price(a.price_usd)} a call</span><span class="caption">${esc(a.endpoint)} · ${esc(a.contact)}</span></div><div class="row">${reviewPill(a.status)}<span class="caption">${ago(a.created_at)}</span></div></div>`;
   const list = async () => {
-    const [{ applications }, all] = await Promise.all([api.get("/v1/me/applications"), api.get("/admin/applications").catch(() => ({ applications: [] }))]);
-    $("#ap-list").innerHTML = applications.length ? applications.map((a) => appRow(a, false)).join("") : `<div class="empty">No requests yet.</div>`;
-    $("#ap-all").innerHTML = all.applications.length ? all.applications.map((a) => appRow(a, true)).join("") : `<div class="empty">No requests yet.</div>`;
+    const { applications } = await api.get("/v1/me/applications");
+    $("#ap-list").innerHTML = applications.length ? applications.map(appRow).join("") : `<div class="empty">No requests yet.</div>`;
   };
   $("#ap-go").addEventListener("click", async () => {
     const res = await api.post("/v1/me/applications", {
@@ -1186,6 +1215,178 @@ async function consoleView() {
     list();
   });
   await list();
+}
+
+const reviewPill = (status) => (status === "approved" ? pill("ok", "Approved") : status === "rejected" ? pill("bad", "Rejected") : pill("pending", "In review"));
+
+// ---------- Admin ----------
+async function adminView() {
+  if (!app.admin) {
+    if (!app.me) return signInPrompt("Admin", "Sign in with an admin wallet to run spot-checks, post receipt batches, review listing requests and see accounts.");
+    view.innerHTML = `<div class="view"><div class="card stack-sm" style="max-width:560px;margin:48px auto;text-align:center;align-items:center">
+      <span class="avatar lg">${icon("lock")}</span><h1 class="page-title">Admins only</h1>
+      <p class="secondary">The wallet <span class="mono">${esc(short(app.me.wallet, 6, 6))}</span> isn't an admin on this gateway. The operator adds admin wallets with <span class="mono">ADMIN_WALLETS</span> in the gateway's .env.</p></div></div>`;
+    return;
+  }
+  const c = app.config;
+  const anchor = c.chain === "anchor";
+  const where = anchor ? `on Solana ${c.cluster}` : "in the local chain log";
+  const slashPct = (c.staking.slashBps ?? 0) / 100;
+  const access = { wallet: `Admin wallet ${short(app.admin.wallet, 4, 4)}`, token: "Admin token", local: "Local access" }[app.admin.via] ?? "Admin";
+  view.innerHTML = `<div class="view stack" id="ad-root">
+    <div class="spread"><div><h1 class="page-title">Admin</h1><p class="secondary">Run the market: spot-checks, receipt batches, listing requests and accounts.</p></div>${pill(app.admin.via === "local" ? "pending" : "ok", access)}</div>
+    ${
+      app.admin.via === "local"
+        ? `<div class="card-quiet stack-sm"><b>Anyone on this computer is an admin</b><p class="secondary">No <span class="mono">ADMIN_WALLETS</span> or <span class="mono">ADMIN_TOKEN</span> is set, so the gateway lets in requests from this computer only. Before you deploy, set <span class="mono">ADMIN_WALLETS</span> to your wallet address${app.me ? ` (<span class="mono">${esc(app.me.wallet)}</span>)` : ""}.</p></div>`
+        : ""
+    }
+    <div class="stats" id="ad-stats"></div>
+    <section class="card stack-sm">
+      <div class="spread"><h2 class="section-title">Operations</h2><span class="caption">${anchor ? `Sends transactions to the Rachma program on ${esc(c.cluster)}` : "Memory mode: nothing is sent on-chain"}</span></div>
+      <div class="ops-grid">
+        <div class="op"><b>Spot-check every provider</b><p class="secondary">Sends ${c.verify.canariesPerCheck} test prompts to each provider and to the reference model. Below ${c.verify.threshold} similarity, ${slashPct}% of the stake is slashed ${where}.</p><button class="btn btn-primary" data-op="sweep">${icon("verified")}Run checks</button></div>
+        <div class="op"><b>Post receipt batches</b><p class="secondary">Rolls the receipts not yet posted into one Merkle root per provider and posts each root ${where}.</p><button class="btn" data-op="flush">${icon("account_tree")}Post batches</button></div>
+      </div>
+      <div id="ad-op-msg" class="caption" aria-live="polite"></div>
+    </section>
+    <section class="stack-sm"><div class="spread"><h2 class="section-title">Providers</h2><span class="caption" id="ad-prov-cap"></span></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Provider</th><th>Price</th><th>Reputation</th><th class="hide-sm">Checks</th><th>Stake</th><th class="hide-sm">Calls</th><th>Status</th><th></th></tr></thead><tbody id="ad-providers"></tbody></table></div></section>
+    <section class="stack-sm"><div class="spread"><h2 class="section-title">Listing requests</h2><span class="caption" id="ad-apps-cap"></span></div>
+      <div id="ad-apps"></div>
+      <p class="caption">Approving records your decision and shows it to the requester. To list a provider, add it to providers.json; it gets calls once its wallet stakes.</p></section>
+    <section class="stack-sm"><div class="spread"><h2 class="section-title">Accounts</h2><span class="caption" id="ad-users-cap"></span></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Wallet</th><th class="hide-sm">Role</th><th>Calls</th><th>Spent</th><th class="hide-sm">Joined</th></tr></thead><tbody id="ad-users"></tbody></table></div></section>
+    <section class="stack-sm"><div class="spread"><h2 class="section-title">Calls by signed-in accounts</h2><span class="caption">newest 100</span></div>
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Account</th><th>Provider</th><th>Price</th><th>Receipt</th><th class="hide-sm">Payment</th></tr></thead><tbody id="ad-calls"></tbody></table></div></section>
+    <section class="card-quiet stack-sm"><h2 class="section-title">Gateway</h2><div class="kv-grid" id="ad-gateway"></div></section>
+  </div>`;
+
+  let busy = false;
+  const lock = (on) => {
+    busy = on;
+    for (const b of view.querySelectorAll("[data-op], [data-check]")) b.disabled = on;
+  };
+  const summarize = (results) => {
+    const failed = results.filter((r) => !r.passed);
+    const slashed = results.reduce((s, r) => s + (r.slashedUsd || 0), 0);
+    return `${results.length} ${results.length === 1 ? "check" : "checks"}: ${results.length - failed.length} passed, ${failed.length} failed${slashed ? `, ${usd(slashed)} slashed ${where}` : ""}.`;
+  };
+  // Runs an admin action; on-chain ones ask first, since a failed check slashes real (devnet) stake.
+  const run = async (title, path, warn, done) => {
+    if (anchor && !(await confirmDialog(title, warn, title))) return;
+    lock(true);
+    $("#ad-op-msg").textContent = `${title}…`;
+    try {
+      const res = await api.post(path);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`);
+      $("#ad-op-msg").textContent = done(d);
+    } catch (e) {
+      $("#ad-op-msg").innerHTML = `<span class="form-error">${esc(e.message)}</span>`;
+    }
+    lock(false);
+    await poll();
+  };
+  $("#ad-root").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-op], button[data-check], button[data-review]");
+    if (!b || b.disabled) return;
+    if (b.dataset.op === "sweep")
+      return run("Run checks", "/admin/verify", `Every provider gets ${c.verify.canariesPerCheck} test prompts. Any that fails loses ${slashPct}% of its stake ${where}, in a real transaction.`, (d) => summarize(d.results));
+    if (b.dataset.op === "flush") return run("Post batches", "/admin/flush", `Posts a Merkle root for each provider with unposted receipts ${where}. Each root is one transaction paid by the operator key.`, (d) => `Posted. ${d.batches.length} recent ${d.batches.length === 1 ? "batch" : "batches"} on record.`);
+    if (b.dataset.check) {
+      const name = providerName(b.dataset.check);
+      return run(`Check ${name}`, `/admin/verify/${encodeURIComponent(b.dataset.check)}`, `${esc(name)} gets ${c.verify.canariesPerCheck} test prompts. If it fails, ${slashPct}% of its stake is slashed ${where}.`, (d) => `${name}: ${summarize([d.result])}`);
+    }
+    if (b.dataset.review) {
+      b.disabled = true;
+      const res = await api.post(`/admin/applications/${encodeURIComponent(b.dataset.review)}`, { status: b.dataset.status });
+      const d = await res.json().catch(() => ({}));
+      toast(res.ok ? { approved: "Request approved", rejected: "Request rejected", submitted: "Request reopened" }[b.dataset.status] : d.error ?? "Couldn't update");
+      await poll();
+    }
+  });
+
+  app.update = async () => {
+    const [ov, { users }, { calls }, { applications }, { providers }] = await Promise.all([
+      api.get("/admin/overview"),
+      api.get("/admin/users"),
+      api.get("/admin/calls"),
+      api.get("/admin/applications"),
+      api.get("/v1/providers"),
+    ]);
+    app.providers = providers;
+    const a = ov.accounts;
+    const served = providers.reduce((s, p) => s + p.calls, 0);
+    $("#ad-stats").innerHTML = [
+      [a.users, `accounts · ${a.signedIn} signed in`],
+      [served, "paid calls served"],
+      [usd(providers.reduce((s, p) => s + p.calls * p.priceUsd, 0), 3), app.config.x402.enabled ? "USDC volume" : "volume at list price (free mode)"],
+      [a.applications.submitted, a.applications.submitted === 1 ? "request to review" : "requests to review"],
+    ]
+      .map(([v, l]) => `<div class="stat"><b>${v}</b><span class="caption">${l}</span></div>`)
+      .join("");
+
+    $("#ad-prov-cap").textContent = `${providers.filter((p) => p.active).length} of ${providers.length} active · ${usd(providers.reduce((s, p) => s + p.stakeUsd, 0))} staked`;
+    $("#ad-providers").innerHTML = providers
+      .map(
+        (p) => `<tr><td><div class="cell-name"><a href="#/providers/${esc(p.id)}"><b>${esc(p.name)}</b></a><span class="caption mono">${esc(p.model)}</span></div></td>
+        <td>${price(p.priceUsd)}</td>
+        <td style="white-space:nowrap"><span class="bar"><b style="width:${pct(p.reputation)}"></b></span>${pct(p.reputation)}</td>
+        <td class="hide-sm">${p.checksPassed} passed · ${p.checksFailed} failed</td>
+        <td>${usd(p.stakeUsd)}</td><td class="hide-sm">${p.calls}</td>
+        <td>${p.active ? pill("ok", "Active") : pill("bad", "Inactive")}</td>
+        <td><button class="btn btn-quiet" data-check="${esc(p.id)}" ${busy ? "disabled" : ""}>Check</button></td></tr>`,
+      )
+      .join("");
+
+    $("#ad-apps-cap").textContent = `${a.applications.submitted} in review · ${a.applications.approved} approved · ${a.applications.rejected} rejected`;
+    $("#ad-apps").innerHTML = applications.length
+      ? `<div class="card">${applications
+          .map(
+            (r) => `<div class="spread app-row"><div class="cell-name"><span><b>${esc(r.name)}</b> · <span class="mono">${esc(r.model)}</span> · ${price(r.price_usd)} a call</span>
+            <span class="caption">${esc(r.endpoint)} · ${esc(r.contact)} · <span class="mono">${esc(short(r.wallet, 4, 4))}</span> · ${ago(r.created_at)}</span></div>
+            <div class="row">${reviewPill(r.status)}${
+              r.status === "submitted"
+                ? `<button class="btn btn-quiet" data-review="${r.id}" data-status="approved">Approve</button><button class="btn btn-quiet" data-review="${r.id}" data-status="rejected">Reject</button>`
+                : `<button class="btn btn-quiet" data-review="${r.id}" data-status="submitted">Reopen</button>`
+            }</div></div>`,
+          )
+          .join("")}</div>`
+      : `<div class="empty">No listing requests yet. Providers ask to list a model from the Provider console.</div>`;
+
+    $("#ad-users-cap").textContent = `${a.users} ${a.users === 1 ? "account" : "accounts"} · ${a.calls.wallets} made calls`;
+    $("#ad-users").innerHTML = users.length
+      ? users
+          .map(
+            (u) => `<tr><td><b>${esc(u.name)}</b></td><td>${addr(u.wallet)}</td><td class="hide-sm">${esc(roleLabel[u.role] ?? u.role)}</td>
+            <td>${u.calls}</td><td>$${(u.spent / 1e6).toFixed(4)}</td><td class="hide-sm caption">${ago(u.created_at)}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="6"><div class="empty">No accounts yet.</div></td></tr>`;
+
+    $("#ad-calls").innerHTML = calls.length
+      ? calls
+          .map(
+            (r) => `<tr><td class="caption">${ago(r.created_at)}</td><td>${esc(r.name ?? short(r.wallet, 4, 4))}</td><td>${esc(providerName(r.provider_id))}</td><td>$${(r.price_micro_usd / 1e6).toFixed(4)}</td>
+            <td><a class="mono" href="#/receipts/${esc(r.receipt_id)}">${esc(short(r.receipt_id, 12, 4))}</a></td><td class="hide-sm">${r.payment_tx ? addr(r.payment_tx, "tx") : `<span class="caption">free mode</span>`}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="6"><div class="empty">No calls from signed-in accounts yet.</div></td></tr>`;
+
+    const g = ov.gateway;
+    const kv = (k, v) => `<div class="kv"><span class="caption">${k}</span><span>${v}</span></div>`;
+    $("#ad-gateway").innerHTML = [
+      kv("Chain", g.chain === "anchor" ? `Rachma program on ${esc(g.cluster)}` : "Memory (local log)"),
+      kv("Program", g.programId ? addr(g.programId) : "n/a"),
+      kv("Public URL", `<span class="mono">${esc(g.publicUrl)}</span>`),
+      kv("Payments", g.x402.enabled ? `x402 on ${esc(networkName(g.x402.network))}` : "Off (free local mode)"),
+      kv("Facilitator", `<span class="mono">${esc(g.x402.facilitatorUrl)}</span>`),
+      kv("Spot-checks", `${g.verify.onStart ? "on start, " : ""}${g.verify.intervalSeconds ? `every ${g.verify.intervalSeconds} s` : "manual only"} · threshold ${g.verify.threshold}`),
+      kv("Receipt batches", `${g.receipts.batchSize} receipts or every ${g.receipts.batchIntervalSeconds} s`),
+      kv("Admin access", `${app.admin.configured.wallets} ${app.admin.configured.wallets === 1 ? "wallet" : "wallets"} · token ${app.admin.configured.token ? "set" : "not set"}`),
+      kv("Signed-in calls", `${a.calls.total} · $${(a.calls.spentMicroUsd / 1e6).toFixed(4)} · ${a.calls.paidOnChain} paid on-chain`),
+    ].join("");
+  };
 }
 
 // ---------- Connect agent ----------
