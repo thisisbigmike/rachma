@@ -1,0 +1,30 @@
+# Render Blueprint for the public Rachma gateway (free web service).
+# New → Blueprint → this repo. Render asks for OPENROUTER_API_KEY on first deploy.
+# Free services sleep after 15 minutes idle and start fresh: the database and the
+# provider's signing key are recreated on each start, and the first spot-check
+# sweep runs on start.
+services:
+  - type: web
+    name: rachma-gateway
+    runtime: node
+    plan: free
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @rachma/gateway build:web
+    startCommand: pnpm --filter @rachma/gateway exec tsx src/index.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: RACHMA_PROVIDERS_FILE
+        value: providers.hosted.openrouter.json
+      - key: CHAIN_MODE
+        value: memory
+      - key: X402_ENABLED
+        value: "false"
+      - key: VERIFY_ON_START
+        value: "true"
+      - key: VERIFY_INTERVAL_SECONDS
+        value: "600"
+      - key: RECEIPT_BATCH_INTERVAL_SECONDS
+        value: "0"

@@ -44,7 +44,8 @@ export const config = {
   port: num("PORT", 8402),
   /** Accounts database (SQLite). ":memory:" for throwaway runs. */
   dbPath: env("RACHMA_DB_PATH") === ":memory:" ? ":memory:" : fromGateway(env("RACHMA_DB_PATH", "data/rachma.db")),
-  publicUrl: env("PUBLIC_URL", `http://localhost:${num("PORT", 8402)}`),
+  // Render sets RENDER_EXTERNAL_URL on its services.
+  publicUrl: env("PUBLIC_URL", env("RENDER_EXTERNAL_URL", `http://localhost:${num("PORT", 8402)}`)),
   /**
    * Who may use /admin/*: wallets signed in with Sign-In With Solana, and/or a bearer token for scripts.
    * With neither set, only requests from this machine get in, so a fresh deploy is locked.
@@ -80,7 +81,8 @@ export const config = {
   },
 };
 
-export function loadMarket(path = resolve(GATEWAY_ROOT, "providers.json")): MarketConfig {
+/** The market file. RACHMA_PROVIDERS_FILE picks another, e.g. providers.hosted.json for the public gateway. */
+export function loadMarket(path = fromGateway(env("RACHMA_PROVIDERS_FILE", "providers.json"))): MarketConfig {
   const raw = JSON.parse(readFileSync(path, "utf8")) as MarketConfig;
   return { ...raw, providers: raw.providers.filter((p) => p.enabled) };
 }

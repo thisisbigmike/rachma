@@ -1,0 +1,35 @@
+{
+  "$comment": "The public gateway (Render) with OpenRouter's free llama-3.3-70b, checked against itself at temperature 0. Needs OPENROUTER_API_KEY.",
+  "providers": [
+    {
+      "id": "openrouter-llama",
+      "name": "OpenRouter",
+      "model": "llama-3.3-70b",
+      "kind": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "upstreamModel": "meta-llama/llama-3.3-70b-instruct:free",
+      "priceUsd": 0.004,
+      "stakeUsd": 50,
+      "enabled": true
+    }
+  ],
+  "references": {
+    "llama-3.3-70b": {
+      "kind": "openai",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY",
+      "upstreamModel": "meta-llama/llama-3.3-70b-instruct:free"
+    }
+  },
+  "canaries": [
+    "In two sentences, explain why the sky is blue.",
+    "List three uses of a Solana program-derived address.",
+    "Write a one-line haiku-style description of Lagos traffic.",
+    "What is 17 multiplied by 23? Show the working briefly."
+  ],
+  "staking": {
+    "minStakeUsd": 2,
+    "slashBps": 2000
+  }
+}

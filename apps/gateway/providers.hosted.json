@@ -1,0 +1,35 @@
+{
+  "$comment": "The public gateway (Render): one real provider (Groq) checked against Groq itself at temperature 0. Needs GROQ_API_KEY.",
+  "providers": [
+    {
+      "id": "groq-llama",
+      "name": "Groq",
+      "model": "llama-3.3-70b",
+      "kind": "openai",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "upstreamModel": "llama-3.3-70b-versatile",
+      "priceUsd": 0.004,
+      "stakeUsd": 50,
+      "enabled": true
+    }
+  ],
+  "references": {
+    "llama-3.3-70b": {
+      "kind": "openai",
+      "baseUrl": "https://api.groq.com/openai/v1",
+      "apiKeyEnv": "GROQ_API_KEY",
+      "upstreamModel": "llama-3.3-70b-versatile"
+    }
+  },
+  "canaries": [
+    "In two sentences, explain why the sky is blue.",
+    "List three uses of a Solana program-derived address.",
+    "Write a one-line haiku-style description of Lagos traffic.",
+    "What is 17 multiplied by 23? Show the working briefly."
+  ],
+  "staking": {
+    "minStakeUsd": 2,
+    "slashBps": 2000
+  }
+}

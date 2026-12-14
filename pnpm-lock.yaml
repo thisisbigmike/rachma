@@ -53,6 +53,9 @@ importers:
       hono:
         specifier: ^4.13.0
         version: 4.13.23
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
     devDependencies:
       esbuild:
         specifier: 0.28.2
