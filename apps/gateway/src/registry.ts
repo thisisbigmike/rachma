@@ -9,7 +9,8 @@ import type { UpstreamAdapter } from "./providers/types.ts";
 export function buildAdapter(up: UpstreamConfig, model: string): UpstreamAdapter {
   if (up.kind === "mock") return new MockAdapter(model);
   if (!up.baseUrl) throw new Error(`baseUrl required for openai provider (${model})`);
-  const key = up.apiKeyEnv ? process.env[up.apiKeyEnv] : undefined;
+  // Trim: a pasted key can carry a stray newline or carriage return.
+  const key = up.apiKeyEnv ? process.env[up.apiKeyEnv]?.trim() || undefined : undefined;
   if (up.apiKeyEnv && !key) throw new Error(`missing ${up.apiKeyEnv} in .env`);
   return new OpenAICompatibleAdapter(up.baseUrl, up.upstreamModel ?? model, key);
 }

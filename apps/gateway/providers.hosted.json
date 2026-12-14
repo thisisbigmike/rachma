@@ -1,25 +1,25 @@
 {
-  "$comment": "The public gateway (Render): one real provider (Groq) checked against Groq itself at temperature 0. Needs GROQ_API_KEY.",
+  "$comment": "The public gateway: one real provider (Groq, gpt-oss-120b) checked against the same model at temperature 0. Needs GROQ_API_KEY.",
   "providers": [
     {
-      "id": "groq-llama",
+      "id": "groq-gpt-oss",
       "name": "Groq",
-      "model": "llama-3.3-70b",
+      "model": "gpt-oss-120b",
       "kind": "openai",
       "baseUrl": "https://api.groq.com/openai/v1",
       "apiKeyEnv": "GROQ_API_KEY",
-      "upstreamModel": "llama-3.3-70b-versatile",
+      "upstreamModel": "openai/gpt-oss-120b",
       "priceUsd": 0.004,
       "stakeUsd": 50,
       "enabled": true
     }
   ],
   "references": {
-    "llama-3.3-70b": {
+    "gpt-oss-120b": {
       "kind": "openai",
       "baseUrl": "https://api.groq.com/openai/v1",
       "apiKeyEnv": "GROQ_API_KEY",
-      "upstreamModel": "llama-3.3-70b-versatile"
+      "upstreamModel": "openai/gpt-oss-120b"
     }
   },
   "canaries": [

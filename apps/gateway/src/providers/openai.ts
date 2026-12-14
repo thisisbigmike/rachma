@@ -10,6 +10,15 @@ export class OpenAICompatibleAdapter implements UpstreamAdapter {
   ) {}
 
   async complete(input: CompletionInput): Promise<CompletionOutput> {
+    try {
+      return await this.request(input);
+    } catch (e) {
+      // Errors reach public endpoints (/v1/checks, failed calls): never let the key through.
+      throw new Error(redactSecret((e as Error).message, this.apiKey));
+    }
+  }
+
+  private async request(input: CompletionInput): Promise<CompletionOutput> {
     const res = await fetch(`${this.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
@@ -38,4 +47,11 @@ export class OpenAICompatibleAdapter implements UpstreamAdapter {
       upstreamModel: data.model ?? this.model,
     };
   }
+}
+
+/** Removes an API key, and anything sent as a bearer token, from an error message. */
+export function redactSecret(message: string, secret?: string): string {
+  let out = message.replace(/Bearer\s+\S+/gi, "Bearer [redacted]");
+  if (secret) out = out.split(secret).join("[redacted]");
+  return out;
 }
